@@ -34,6 +34,10 @@ import type { ContentSearchItem } from '../types/contentTypes';
 import CollectionCard from '../components/content/CollectionCard';
 import ResourceCard from '../components/content/ResourceCard';
 import useImpression from '../hooks/useImpression';
+import { parseCourseContextId } from '../services/viewer/summaryMapper';
+import { sumOf, tallyLearning } from '../services/learningPath/learningTally';
+import { applyLearningPathProgress } from '../utils/applyLearningPathProgress';
+import { useViewerSummary } from '../hooks/useViewerSummary';
 
 const COLLECTION_MIME_TYPE = 'application/vnd.ekstep.content-collection';
 
@@ -179,12 +183,23 @@ const HomePage: React.FC = () => {
     error: enrollmentsError,
     refetch,
   } = useUserEnrollmentList(userId, { enabled: isAuthenticated });
+  const { data: viewerSummaryRecords = [] } = useViewerSummary();
 
   useIonViewDidEnter(() => {
     refetch();
   });
 
-  const enrolledCourses = _.get(enrollmentData, 'data.courses', []);
+  // A Learning Path enrolment fans out one record per inner course under a
+  // composite "<lpBatchId>:<courseId>" batchId (see services/viewer/summaryMapper.ts) —
+  // those must be excluded here or they'd double-count/duplicate as phantom
+  // enrolled courses alongside the Learning Path's own record.
+  const enrolledCourses = applyLearningPathProgress(
+    _.filter(
+      _.get(enrollmentData, 'data.courses', []),
+      (c) => !parseCourseContextId(c.batchId)
+    ),
+    viewerSummaryRecords
+  );
   const enrolledCount = _.size(enrolledCourses);
 
   // Certificate count
@@ -193,8 +208,10 @@ const HomePage: React.FC = () => {
 
   // Stats computation
   
-  const coursesInProgress = _.filter(enrolledCourses, c => (c.status === 1)).length;
-  const coursesCompleted = _.filter(enrolledCourses, { status: 2 }).length;
+  // Each course and path once, a path's progress from Viewer (same counting as the profile tiles).
+  const tally = tallyLearning(_.get(enrollmentData, 'data.courses', []), viewerSummaryRecords);
+  const coursesInProgress = sumOf(tally.inProgress);
+  const coursesCompleted = sumOf(tally.completed);
   const enrolledCourseIds = _.compact(_.map(enrolledCourses, c => c.collectionId || c.courseId));
 
   return (
@@ -238,6 +255,7 @@ const HomePage: React.FC = () => {
                   coursesInProgress={coursesInProgress}
                   coursesCompleted={coursesCompleted}
                   certificationsEarned={certificationsEarned}
+                  splits={tally}
                 />
                 <ContinueLearningCard courses={enrolledCourses} />
                 {coursesInProgress !== 1 && (

@@ -350,8 +350,9 @@ const ContentPlayerPage: React.FC = () => {
   const handlePlay = useCallback(() => {
     setPlayerReady(false);
     setIsPlaying(true);
-    ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => { });
-  }, []);
+    // Only videos (incl. YouTube) go landscape; PDFs, quizzes and HTML follow the phone's rotation.
+    if (isVideoContent) ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => { });
+  }, [isVideoContent]);
 
   // Safety net: if the player never emits an event, drop the overlay anyway so
   // it can't get stuck covering a working player.

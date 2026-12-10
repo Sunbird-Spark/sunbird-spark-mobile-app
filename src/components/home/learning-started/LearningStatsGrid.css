@@ -47,3 +47,13 @@
   margin: 0;
   line-height: 1.2;
 }
+
+/* "Paths: 1 · Courses: 2" under a count, so the total says what it is made of. */
+.stats-grid__sub {
+  margin: 0.25rem 0 0;
+  font-family: var(--ion-font-family);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ion-color-light);
+  opacity: 0.85;
+}

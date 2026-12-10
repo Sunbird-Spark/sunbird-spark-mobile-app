@@ -1,0 +1,278 @@
+/* ── Roles (My Skills) ── */
+.ms-roles {
+  margin: 0 0.75rem 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  background: var(--color-white);
+}
+
+/* One scrolling row, like "Skills you could gain next"; the next card peeks in at the edge. */
+.ms-roles-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-right: -1rem;
+  padding-right: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.ms-roles-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ms-roles-row > .ms-role-card {
+  flex: 0 0 85%;
+  scroll-snap-align: start;
+}
+
+.ms-roles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ms-roles-hint {
+  margin: 0.625rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-757575, #757575);
+}
+
+/* A native select (the OS picker is the right control on a phone), dressed as an outline button. */
+.ms-roles-add {
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.625rem 2.25rem 0.625rem 0.875rem;
+  border: 1px dashed rgba(var(--ion-color-primary-rgb), 0.6);
+  border-radius: 0.75rem;
+  background: rgba(var(--ion-color-primary-rgb), 0.04)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a85236' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")
+    no-repeat right 0.875rem center / 1rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ms-roles-add:focus {
+  outline: none;
+}
+
+.ms-roles-add:disabled {
+  opacity: 0.6;
+}
+
+.ms-role-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0.875rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 0.875rem;
+  background: var(--color-white);
+}
+
+.ms-role-card--done {
+  border-color: rgba(var(--ion-color-success-rgb), 0.5);
+}
+
+.ms-role-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ms-role-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-fdf8f0, #fdf8f0);
+  color: var(--ion-color-primary);
+  font-size: 0.9375rem;
+}
+
+.ms-role-card-kind {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-retired {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-e5e5e5, #e5e5e5);
+  font-size: 0.6875rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-remove {
+  margin-left: auto;
+  padding: 0 0.375rem;
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-remove:disabled {
+  opacity: 0.5;
+}
+
+.ms-role-card-name {
+  margin: 0.625rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-role-card-note {
+  margin: 0.375rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.ms-role-card-pct {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-role-card-pct--done {
+  color: #3f5730;
+}
+
+.ms-role-card-met {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-bar {
+  height: 0.375rem;
+  margin-top: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-e5e5e5, #e5e5e5);
+}
+
+.ms-role-card-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+}
+
+.ms-role-card-bar-fill--done {
+  background: var(--ion-color-success, #2e7d32);
+}
+
+.ms-role-card-needed {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+/* Held skills read as earned: a green wash with an edge, not a grey blob. */
+.ms-role-card-chips .lp-skill-chip--gained {
+  border: 1px solid rgba(var(--ion-color-success-rgb), 0.45);
+}
+
+.ms-role-next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-e5e5e5, #e5e5e5);
+}
+
+.ms-role-next-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-role-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--color-f4f4f4, #f4f4f4);
+}
+
+.ms-role-switch-btn {
+  padding: 0.375rem 0.75rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-switch-btn--active {
+  background: var(--color-white);
+  color: var(--ion-color-primary);
+}
+
+.ms-role-next-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--color-e5e5e5, #e5e5e5);
+  border-radius: 0.75rem;
+  background: var(--color-white);
+  text-align: start;
+}
+
+.ms-role-next-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-role-next-meta {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-role-next-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.ms-role-next-chevron {
+  flex-shrink: 0;
+  font-size: 1rem;
+  color: var(--ion-color-primary);
+}

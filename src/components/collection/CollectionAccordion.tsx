@@ -32,12 +32,8 @@ function formatDuration(seconds?: number): string {
 }
 
 // ── Status Icons (enrolled view only) ──
-const StatusNotStarted: React.FC<{ t: TFunction }> = ({ t }) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" role="img" aria-label={t('notStarted')}>
-    <circle cx="8" cy="8" r="7" stroke="var(--ion-color-medium, #92949c)" strokeWidth="1.5" />
-  </svg>
-);
-
+// Only in-progress and completed lessons get an icon: an empty circle for "not started" read as a
+// radio button to tap, and was noise on a course nobody had started.
 const StatusInProgress: React.FC<{ t: TFunction }> = ({ t }) => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" role="img" aria-label={t('inProgress')}>
     <circle cx="8" cy="8" r="7" stroke="var(--ion-color-warning, #ffc409)" strokeWidth="1.5" />
@@ -55,7 +51,7 @@ const StatusCompleted: React.FC<{ t: TFunction }> = ({ t }) => (
 function getStatusIcon(status: number | undefined, t: TFunction) {
   if (status === 2) return <StatusCompleted t={t} />;
   if (status === 1) return <StatusInProgress t={t} />;
-  return <StatusNotStarted t={t} />;
+  return null;
 }
 
 // ── Enrollment data passed to accordion for enrolled view ──
@@ -102,11 +98,26 @@ const ItemProgressRing: React.FC<{ progress: number; size?: number; state?: 'DOW
   );
 };
 
+const LockIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.75" />
+    <path d="M8 11V8a4 4 0 018 0v3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+  </svg>
+);
+
+const ChevronIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" data-chevron>
+    <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 // ── Individual Leaf Item with ephemeral success and error states ──
 interface CurriculumLeafItemProps {
   node: HierarchyContentNode;
   collectionId: string;
   contentBlocked: boolean;
+  /** Not playable until the learner signs in / joins: shown with a lock, not greyed out. */
+  locked: boolean;
   onContentClick: (leafId: string) => void;
   onMaxAttemptsClick?: () => void;
   t: (key: string) => string;
@@ -120,6 +131,7 @@ interface CurriculumLeafItemProps {
 const CurriculumLeafItem: React.FC<CurriculumLeafItemProps> = ({
   node,
   contentBlocked,
+  locked,
   onContentClick,
   onMaxAttemptsClick,
   t,
@@ -165,10 +177,15 @@ const CurriculumLeafItem: React.FC<CurriculumLeafItemProps> = ({
       aria-disabled={dimmed}
       onClick={handleItemActivation}
       onKeyDown={(e) => { if (e.key === 'Enter') handleItemActivation(); if (e.key === ' ') { e.preventDefault(); handleItemActivation(); } }}
-      style={dimmed || contentBlocked ? { opacity: dimmed ? 0.4 : 0.6 } : undefined}
+      style={dimmed ? { opacity: 0.4 } : undefined}
     >
       <div className="cp-curriculum-item-left">
-        {enrollmentData && getStatusIcon(status, t)}
+        {/* Fixed-width slot, empty for not-started lessons, so titles line up whatever the status */}
+        {enrollmentData && (
+          <span className="cp-curriculum-status-slot" data-testid="curriculum-status-slot">
+            {getStatusIcon(status, t)}
+          </span>
+        )}
         <span className="cp-curriculum-item-icon">
           {isVideoMime(node.mimeType) ? <VideoIcon size={22} /> : <DocumentIcon size={22} />}
         </span>
@@ -240,6 +257,18 @@ const CurriculumLeafItem: React.FC<CurriculumLeafItemProps> = ({
         {duration && (!downloadable || (!isActiveDownload && !isFailed)) && (
           <span className="cp-curriculum-item-duration">{duration}</span>
         )}
+        {/* Locked until sign-in / join; otherwise a chevron says "tap to open" */}
+        {locked ? (
+          <span className="cp-curriculum-item-trail" data-testid="curriculum-item-lock" aria-label={t('collection.joinCourseToAccess')}>
+            <LockIcon />
+          </span>
+        ) : (
+          !dimmed && !maxExceeded && (
+            <span className="cp-curriculum-item-trail" data-testid="curriculum-item-open" aria-hidden="true">
+              <ChevronIcon />
+            </span>
+          )
+        )}
       </div>
     </div>
   );
@@ -250,6 +279,7 @@ interface ExpandedUnitContentProps {
   nodes: HierarchyContentNode[];
   collectionId: string;
   contentBlocked: boolean;
+  locked: boolean;
   onContentClick: (leafId: string) => void;
   onMaxAttemptsClick?: () => void;
   t: (key: string) => string;
@@ -265,6 +295,7 @@ const ExpandedUnitContent: React.FC<ExpandedUnitContentProps> = ({
   nodes,
   collectionId,
   contentBlocked,
+  locked,
   onContentClick,
   onMaxAttemptsClick,
   t,
@@ -293,6 +324,7 @@ const ExpandedUnitContent: React.FC<ExpandedUnitContentProps> = ({
                 nodes={childList}
                 collectionId={collectionId}
                 contentBlocked={contentBlocked}
+                locked={locked}
                 onContentClick={onContentClick}
                 onMaxAttemptsClick={onMaxAttemptsClick}
                 t={t}
@@ -313,6 +345,7 @@ const ExpandedUnitContent: React.FC<ExpandedUnitContentProps> = ({
             node={node}
             collectionId={collectionId}
             contentBlocked={contentBlocked}
+            locked={locked}
             onContentClick={onContentClick}
             onMaxAttemptsClick={onMaxAttemptsClick}
             t={t}
@@ -597,6 +630,10 @@ interface CollectionAccordionProps {
   onContentPlay?: (id: string) => void;
   enrollmentData?: EnrollmentData;
   hideTitle?: boolean;
+  /** Shown at the end of the "Course Curriculum" heading row (e.g. the offline-only filter). */
+  headerAction?: React.ReactNode;
+  /** Shown in place of the units when there are none (e.g. the offline-only filter hid them all). */
+  emptyMessage?: React.ReactNode;
   localContentSet?: Set<string>;
   isOffline?: boolean;
   downloadStates?: Map<string, DownloadProgress>;
@@ -613,6 +650,8 @@ const CollectionAccordion: React.FC<CollectionAccordionProps> = ({
   onContentPlay,
   enrollmentData,
   hideTitle,
+  headerAction,
+  emptyMessage,
   localContentSet,
   isOffline,
   downloadStates,
@@ -630,6 +669,8 @@ const CollectionAccordion: React.FC<CollectionAccordionProps> = ({
 
   // Content is blocked only for logged-in users who haven't joined a batch
   const contentBlocked = viewState === 'unenrolled';
+  // Anonymous and not-yet-joined learners can't open content: mark it with a lock.
+  const locked = viewState === 'anonymous' || viewState === 'unenrolled';
 
   const handleContentClick = (leafId: string) => {
     if (viewState === 'anonymous') {
@@ -647,12 +688,18 @@ const CollectionAccordion: React.FC<CollectionAccordionProps> = ({
 
   return (
     <div className="cp-curriculum-section">
-      {!hideTitle && (
-        <h2 className="cp-curriculum-title">
-          {t(isCourse ? 'collection.courseCurriculum' : 'collection.collectionCurriculum')}
-        </h2>
+      {(!hideTitle || headerAction) && (
+        <div className="cp-curriculum-head">
+          {!hideTitle && (
+            <h2 className="cp-curriculum-title">
+              {t(isCourse ? 'collection.courseCurriculum' : 'collection.collectionCurriculum')}
+            </h2>
+          )}
+          {headerAction}
+        </div>
       )}
 
+      {(children ?? []).length === 0 && emptyMessage ? emptyMessage : (
       <IonAccordionGroup
         multiple={true}
         value={expandedValues}
@@ -697,6 +744,7 @@ const CollectionAccordion: React.FC<CollectionAccordionProps> = ({
                 nodes={unit.children ?? []}
                 collectionId={collectionId}
                 contentBlocked={contentBlocked}
+                locked={locked}
                 onContentClick={handleContentClick}
                 onMaxAttemptsClick={() => setShowMaxAttemptsToast(true)}
                 t={t}
@@ -710,6 +758,7 @@ const CollectionAccordion: React.FC<CollectionAccordionProps> = ({
           </IonAccordion>
         ))}
       </IonAccordionGroup>
+      )}
 
       {/* Login prompt for anonymous users */}
       <IonModal

@@ -68,6 +68,7 @@ vi.mock('../components/collection/CollectionAccordion', () => ({
         data-view-state={props.viewState}
         data-hide-title={String(!!props.hideTitle)}
       >
+        {props.headerAction}
         <button data-testid="accordion-play" onClick={() => props.onContentPlay('do_leaf_1')}>play</button>
       </div>
     );
@@ -181,7 +182,7 @@ const baseEnrollment = {
   isBatchEnded: false, isBatchUpcoming: false, batchStartDate: undefined as any,
   contentStatusMap: { do_leaf_1: 2 }, contentAttemptInfoMap: {},
   progressProps: { total: 4, completed: 2, percentage: 50 },
-  hasCertificate: false, certPreviewUrl: undefined as any,
+  hasCertificate: false, certInfoReady: true, certPreviewUrl: undefined as any,
   batchListLoading: false, batchListError: undefined as any,
   joinLoading: false, joinError: '', enrol, unenrol,
 };
@@ -222,12 +223,50 @@ describe('CollectionPage — enrolled trackable view', () => {
     setup();
   });
 
-  it('renders enrolled curriculum with progress percentage and hidden accordion title', () => {
+  it('renders enrolled curriculum with its heading and progress percentage', () => {
     render(<CollectionPage />);
     expect(screen.getByTestId('collection-accordion')).toHaveAttribute('data-view-state', 'enrolled');
-    expect(screen.getByTestId('collection-accordion')).toHaveAttribute('data-hide-title', 'true');
+    // The "Course Curriculum" heading stays after joining, so the lessons read as something to open.
+    expect(screen.getByTestId('collection-accordion')).toHaveAttribute('data-hide-title', 'false');
     expect(screen.getByTestId('collection-overview')).toHaveAttribute('data-hide-best-suited', 'true');
     expect(screen.getByRole('heading', { name: /completed: 50%/i })).toBeInTheDocument();
+  });
+
+  it('offers Continue Learning that opens the next lesson', () => {
+    setup({ enrollment: { nextContentId: 'do_leaf_2', leafContentIds: ['do_leaf_1', 'do_leaf_2'] } });
+    render(<CollectionPage />);
+    const btn = screen.getByTestId('cp-continue-btn');
+    expect(btn).toHaveTextContent(/continue/i);
+    fireEvent.click(btn);
+    expect(playerProps.contentId).toBe('do_leaf_2');
+  });
+
+  it('offers Start Learning, opening the first lesson, before any progress', () => {
+    setup({
+      enrollment: {
+        progressProps: { total: 2, completed: 0, percentage: 0 },
+        nextContentId: null,
+        leafContentIds: ['do_leaf_1', 'do_leaf_2'],
+      },
+    });
+    render(<CollectionPage />);
+    const btn = screen.getByTestId('cp-continue-btn');
+    expect(btn).toHaveTextContent(/start/i);
+    fireEvent.click(btn);
+    expect(playerProps.contentId).toBe('do_leaf_1');
+  });
+
+  it('hides Start/Continue once the course is complete (negative)', () => {
+    setup({
+      enrollment: { progressProps: { total: 2, completed: 2, percentage: 100 }, nextContentId: null, leafContentIds: ['do_leaf_1'] },
+    });
+    render(<CollectionPage />);
+    expect(screen.queryByTestId('cp-continue-btn')).not.toBeInTheDocument();
+  });
+
+  it('puts the offline-only filter beside the curriculum heading', () => {
+    render(<CollectionPage />);
+    expect(screen.getByTestId('collection-accordion')).toContainElement(screen.getByTestId('ion-toggle'));
   });
 
   it('passes enrollment status maps down to the accordion', () => {
@@ -424,10 +463,18 @@ describe('CollectionPage — enrolled trackable view', () => {
 
   // ── Certificate card ──
 
-  it('shows the no-certificate copy when the batch issues none', () => {
+  it('shows no certificate card when the batch issues none (negative)', () => {
     render(<CollectionPage />);
-    expect(screen.getByText('certificateDetails.noCertificate')).toBeInTheDocument();
-    expect(screen.queryByText('certificateDetails.previewCertificate')).not.toBeInTheDocument();
+    expect(screen.queryByText('certificate')).not.toBeInTheDocument();
+    expect(screen.queryByText('certificateDetails.noCertificate')).not.toBeInTheDocument();
+    expect(screen.queryByText('certificateDetails.earnCertificate')).not.toBeInTheDocument();
+  });
+
+  it('hides the certificate card until the batch has been read, so it never wrongly says there is none (negative)', () => {
+    setup({ enrollment: { certInfoReady: false } });
+    render(<CollectionPage />);
+    expect(screen.queryByText('certificateDetails.noCertificate')).not.toBeInTheDocument();
+    expect(screen.queryByText('certificateDetails.earnCertificate')).not.toBeInTheDocument();
   });
 
   it('hides the preview button when a certificate exists without a preview url', () => {

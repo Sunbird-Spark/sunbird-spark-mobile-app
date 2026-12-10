@@ -396,12 +396,14 @@ describe('CollectionAccordion — assessment and gating states', () => {
     expect(screen.queryByTestId('ion-toast')).not.toBeInTheDocument();
   });
 
-  it('marks an untouched item as not started', () => {
+  it('shows no status icon on an untouched item', () => {
     renderAccordion({
       viewState: 'enrolled',
       enrollmentData: { contentStatusMap: {}, contentAttemptInfoMap: {} },
     });
-    expect(screen.getAllByLabelText('notStarted')).toHaveLength(2);
+    expect(screen.queryByLabelText('notStarted')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('inProgress')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('completed')).not.toBeInTheDocument();
   });
 
   it('prompts an anonymous learner to sign in and routes there', () => {

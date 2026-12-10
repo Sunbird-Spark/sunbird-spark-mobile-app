@@ -159,7 +159,9 @@ describe('useCollectionEnrollment', () => {
   });
 
   describe('enrollable batches', () => {
-    it('keeps only ongoing batches with an open enrollment window', () => {
+    // Upcoming batches are joinable too (fe85128): a course whose only batch starts next week
+    // must not read as having none. A batch whose enrolment window has closed is still dropped.
+    it('keeps ongoing and upcoming batches with an open enrollment window', () => {
       const future = new Date(Date.now() + 86_400_000).toISOString();
       const past = new Date(Date.now() - 86_400_000).toISOString();
       mockUseBatchListForLearner.mockReturnValue(
@@ -180,7 +182,7 @@ describe('useCollectionEnrollment', () => {
 
       const { result } = render();
 
-      expect(result.current.enrollableBatches.map((b) => b.batchId)).toEqual(['open']);
+      expect(result.current.enrollableBatches.map((b) => b.batchId)).toEqual(['open', 'upcoming']);
     });
 
     it('returns an empty list when the batch list has not loaded', () => {
@@ -328,6 +330,7 @@ describe('useCollectionEnrollment', () => {
       const { result } = render();
 
       expect(result.current.hasCertificate).toBe(true);
+      expect(result.current.certInfoReady).toBe(true);
       expect(result.current.certPreviewUrl).toBe('https://cert/preview.svg');
       expect(result.current.batchName).toBe('Batch One');
       expect(result.current.batchStartDate).toBe('2020-01-01');
@@ -344,7 +347,17 @@ describe('useCollectionEnrollment', () => {
       const { result } = render();
 
       expect(result.current.hasCertificate).toBe(false);
+      expect(result.current.certInfoReady).toBe(true);
       expect(result.current.certPreviewUrl).toBeUndefined();
+    });
+
+    it('is not certificate-ready until the batch has been read (negative)', () => {
+      mockUseBatchRead.mockReturnValue(query({ data: undefined, isLoading: true }));
+
+      const { result } = render();
+
+      expect(result.current.hasCertificate).toBe(false);
+      expect(result.current.certInfoReady).toBe(false);
     });
 
     it('marks the batch as ended from a past endDate', () => {

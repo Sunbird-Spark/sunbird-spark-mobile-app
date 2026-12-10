@@ -62,6 +62,11 @@ vi.mock('@capacitor/filesystem', () => ({
   },
 }));
 vi.mock('../hooks/useImpression', () => ({ default: vi.fn() }));
+// The page also reads Learning Path progress (125fb63). Mocked like ProfileLearningPage.test.tsx: the
+// real hook needs a QueryClient and pulls in the native config plugin at import time.
+vi.mock('../hooks/useViewerSummary', () => ({
+  useViewerSummary: () => ({ data: [] }),
+}));
 vi.mock('./ProfileLearningPage.css', () => ({}));
 
 import ProfileLearningPage from './ProfileLearningPage';

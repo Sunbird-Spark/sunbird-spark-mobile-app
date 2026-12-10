@@ -468,11 +468,12 @@ describe('ContentPlayerPage — downloads and playback', () => {
 
   // ── Playback ──
 
-  it('locks to landscape, hides the boot overlay on the first event and exits on EXIT', async () => {
+  it('keeps a PDF in the phone\'s orientation, hides the boot overlay on the first event and exits on EXIT', async () => {
     render(<ContentPlayerPage />);
     fireEvent.click(screen.getByLabelText('playItem'));
 
-    expect(ScreenOrientation.lock).toHaveBeenCalledWith({ orientation: 'landscape' });
+    // Only videos are forced to landscape; this is the PDF fixture.
+    expect(ScreenOrientation.lock).not.toHaveBeenCalled();
     expect(screen.getByTestId('content-player')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('loading');
 
@@ -482,6 +483,14 @@ describe('ContentPlayerPage — downloads and playback', () => {
     fireEvent.click(screen.getByTestId('player-exit'));
     expect(screen.queryByTestId('content-player')).not.toBeInTheDocument();
     expect(ScreenOrientation.unlock).toHaveBeenCalled();
+  });
+
+  it('locks a video to landscape when it starts playing', async () => {
+    mockReads({ content: { ...pdfContent, mimeType: 'video/mp4' } });
+    render(<ContentPlayerPage />);
+    await waitFor(() => expect(screen.getByLabelText('playItem')).toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText('playItem'));
+    expect(ScreenOrientation.lock).toHaveBeenCalledWith({ orientation: 'landscape' });
   });
 
   it('drops the boot overlay after the safety timeout', async () => {

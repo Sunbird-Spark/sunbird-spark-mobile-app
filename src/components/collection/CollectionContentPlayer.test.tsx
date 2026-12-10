@@ -22,9 +22,11 @@ vi.mock('@capacitor/screen-orientation', () => ({
 
 // Mock ContentPlayer
 let capturedOnPlayerEvent: ((event: any) => void) | undefined;
+let capturedOnTelemetryEvent: ((event: any) => void) | undefined;
 vi.mock('../players/ContentPlayer', () => ({
   ContentPlayer: ({ mimeType, metadata, onPlayerEvent, onTelemetryEvent }: any) => {
     capturedOnPlayerEvent = onPlayerEvent;
+    capturedOnTelemetryEvent = onTelemetryEvent;
     return (
       <div
         data-testid="content-player"
@@ -78,8 +80,16 @@ vi.mock('../../hooks/useQumlContent', () => ({
 }));
 
 // Mock useContentStateUpdate hook (uses useQueryClient internally)
+const mockContentStateUpdateHandler = vi.fn();
 vi.mock('../../hooks/useContentStateUpdate', () => ({
-  useContentStateUpdate: () => vi.fn(),
+  useContentStateUpdate: () => mockContentStateUpdateHandler,
+}));
+
+// Mock useContentView hook (Viewer Service equivalent, also uses useQueryClient internally) —
+// called unconditionally by CollectionContentPlayer regardless of lpContext (rules of hooks).
+const mockContentViewHandler = vi.fn();
+vi.mock('../../hooks/useContentView', () => ({
+  useContentView: () => mockContentViewHandler,
 }));
 
 // Mock useIsContentLocal
@@ -110,6 +120,17 @@ vi.mock('../../services/download_manager', () => ({
 
 // Mock CSS import
 vi.mock('../../pages/ContentPlayerPage.css', () => ({}));
+
+// Mock telemetryService.save (called unconditionally on every telemetry event)
+vi.mock('../../services/TelemetryService', () => ({
+  telemetryService: { save: vi.fn().mockResolvedValue(undefined) },
+}));
+
+// Mock syncService.captureAssessmentEvent (the legacy offline ASSESS staging path)
+const mockCaptureAssessmentEvent = vi.fn().mockResolvedValue(undefined);
+vi.mock('../../services/sync/SyncService', () => ({
+  syncService: { captureAssessmentEvent: (...args: any[]) => mockCaptureAssessmentEvent(...args) },
+}));
 
 // Mock useAuth — component needs userId for telemetry/sync calls
 vi.mock('../../contexts/AuthContext', () => ({
@@ -150,12 +171,39 @@ describe('CollectionContentPlayer', () => {
     };
   });
 
-  it('locks screen orientation to landscape on mount', () => {
+  const readReturning = (content: Record<string, unknown>) => ({
+    data: { data: { content } },
+    isLoading: false,
+    error: null,
+    refetch: mockRefetch,
+  });
+
+  it('locks a video to landscape', () => {
+    mockUseContentReadReturn = readReturning(defaultContentData);
     render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
     expect(mockLock).toHaveBeenCalledWith({ orientation: 'landscape' });
   });
 
-  it('unlocks screen orientation on unmount', async () => {
+  it('locks a YouTube video to landscape', () => {
+    mockUseContentReadReturn = readReturning({ ...defaultContentData, mimeType: 'video/x-youtube' });
+    render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+    expect(mockLock).toHaveBeenCalledWith({ orientation: 'landscape' });
+  });
+
+  it('leaves a PDF in the phone\'s own orientation (negative)', () => {
+    mockUseContentReadReturn = readReturning({ ...defaultContentData, mimeType: 'application/pdf' });
+    render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+    expect(mockLock).not.toHaveBeenCalled();
+  });
+
+  it('leaves a quiz in the phone\'s own orientation (negative)', () => {
+    mockUseContentReadReturn = readReturning(qumlContentData);
+    render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+    expect(mockLock).not.toHaveBeenCalled();
+  });
+
+  it('unlocks screen orientation when a video player unmounts', async () => {
+    mockUseContentReadReturn = readReturning(defaultContentData);
     const { unmount } = render(
       <CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />
     );
@@ -163,6 +211,39 @@ describe('CollectionContentPlayer', () => {
     // Orientation unlock is deferred via requestAnimationFrame
     await vi.waitFor(() => {
       expect(mockUnlock).toHaveBeenCalled();
+    });
+  });
+
+  describe('phone Back button', () => {
+    // Fires Ionic's hardware-back event and runs the highest-priority handler, as Ionic does.
+    const pressBack = () => {
+      const registered: { priority: number; handler: () => void }[] = [];
+      const ev = new CustomEvent('ionBackButton', {
+        detail: { register: (priority: number, handler: () => void) => registered.push({ priority, handler }) },
+      });
+      document.dispatchEvent(ev);
+      registered.sort((x, y) => y.priority - x.priority)[0]?.handler();
+      return registered;
+    };
+
+    it('closes the player instead of leaving the course page', () => {
+      render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+      const registered = pressBack();
+      expect(registered[0]?.priority).toBeGreaterThan(0);
+      expect(mockOnClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops catching Back once the player is closed', () => {
+      const { unmount } = render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+      unmount();
+      expect(pressBack()).toHaveLength(0);
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('leaves Back to the router when embedded in a learning path, where the player is its own page (negative)', () => {
+      render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} embedded />);
+      expect(pressBack()).toHaveLength(0);
+      expect(mockOnClose).not.toHaveBeenCalled();
     });
   });
 
@@ -183,6 +264,23 @@ describe('CollectionContentPlayer', () => {
     render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
     const loader = screen.getByTestId('page-loader');
     expect(loader).toHaveAttribute('data-error', 'Failed to load content: Network error');
+  });
+
+  it('shows the footer under the error screen, so a broken lesson can be skipped', () => {
+    mockUseContentReadReturn = {
+      data: null,
+      isLoading: false,
+      error: { message: 'Network error' },
+      refetch: mockRefetch,
+    };
+
+    render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} footer={<div data-testid="nav-footer" />} />);
+    expect(screen.getByTestId('nav-footer')).toBeInTheDocument();
+  });
+
+  it('does not show the footer while the lesson is loading (negative)', () => {
+    render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} footer={<div data-testid="nav-footer" />} />);
+    expect(screen.queryByTestId('nav-footer')).not.toBeInTheDocument();
   });
 
   it('shows fallback error when no metadata available', () => {
@@ -231,6 +329,25 @@ describe('CollectionContentPlayer', () => {
     const player = screen.getByTestId('content-player');
     expect(player).toHaveAttribute('data-mimetype', 'video/mp4');
     expect(player).toHaveAttribute('data-name', 'Test Video');
+  });
+
+  // Inside the Learning Path player the route's page is the outer screen; a second IonPage here
+  // would take over as the page and Ionic would never hide that screen on Next.
+  it('renders as its own page, or as a plain box when embedded in another page', () => {
+    mockUseContentReadReturn = {
+      data: { data: { content: defaultContentData } },
+      isLoading: false,
+      error: null,
+      refetch: mockRefetch,
+    };
+
+    const { unmount } = render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} />);
+    expect(screen.getByTestId('ion-page')).toHaveClass('cp-fullscreen');
+    unmount();
+
+    const { container } = render(<CollectionContentPlayer contentId="do_1" onClose={mockOnClose} embedded />);
+    expect(screen.queryByTestId('ion-page')).not.toBeInTheDocument();
+    expect(container.querySelector('.cp-fullscreen.cp-embedded')).toContainElement(screen.getByTestId('content-player'));
   });
 
   it('closes player on EXIT player event', () => {
@@ -581,6 +698,95 @@ describe('CollectionContentPlayer', () => {
       await act(async () => { });
 
       expect(importService.downloadTranscripts).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Learning Path mode (lpContext)', () => {
+    beforeEach(() => {
+      mockUseContentReadReturn = {
+        data: { data: { content: defaultContentData } },
+        isLoading: false,
+        error: null,
+        refetch: mockRefetch,
+      };
+    });
+
+    it('routes telemetry events to useContentView instead of useContentStateUpdate when lpContext is set', () => {
+      render(
+        <CollectionContentPlayer
+          contentId="do_1"
+          onClose={mockOnClose}
+          collectionId="course1"
+          batchId="legacyBatch"
+          lpContext={{ pathId: 'lp1', contextId: 'ctxPlain' }}
+        />
+      );
+
+      expect(capturedOnTelemetryEvent).toBeDefined();
+      act(() => {
+        capturedOnTelemetryEvent!({ eid: 'START', ets: 1000 });
+      });
+
+      expect(mockContentViewHandler).toHaveBeenCalledWith({ eid: 'START', ets: 1000 });
+      expect(mockContentStateUpdateHandler).not.toHaveBeenCalled();
+    });
+
+    it('routes telemetry events to useContentStateUpdate (not useContentView) when lpContext is absent', () => {
+      render(
+        <CollectionContentPlayer
+          contentId="do_1"
+          onClose={mockOnClose}
+          collectionId="course1"
+          batchId="legacyBatch"
+        />
+      );
+
+      act(() => {
+        capturedOnTelemetryEvent!({ eid: 'START', ets: 1000 });
+      });
+
+      expect(mockContentStateUpdateHandler).toHaveBeenCalledWith({ eid: 'START', ets: 1000 });
+      expect(mockContentViewHandler).not.toHaveBeenCalled();
+    });
+
+    it('does not stage ASSESS events to the legacy offline sync table when in Learning Path mode', () => {
+      render(
+        <CollectionContentPlayer
+          contentId="do_1"
+          onClose={mockOnClose}
+          collectionId="course1"
+          batchId="legacyBatch"
+          lpContext={{ pathId: 'lp1', contextId: 'ctxPlain' }}
+        />
+      );
+
+      act(() => {
+        capturedOnTelemetryEvent!({ eid: 'ASSESS', data: { edata: { score: 1 } } });
+      });
+
+      expect(mockContentViewHandler).toHaveBeenCalledWith({ eid: 'ASSESS', data: { edata: { score: 1 } } });
+      expect(mockCaptureAssessmentEvent).not.toHaveBeenCalled();
+    });
+
+    it('still stages ASSESS events to the legacy offline sync table outside Learning Path mode', () => {
+      render(
+        <CollectionContentPlayer
+          contentId="do_1"
+          onClose={mockOnClose}
+          collectionId="course1"
+          batchId="legacyBatch"
+        />
+      );
+
+      act(() => {
+        capturedOnTelemetryEvent!({ eid: 'ASSESS', data: { edata: { score: 1 } } });
+      });
+
+      expect(mockCaptureAssessmentEvent).toHaveBeenCalledWith(
+        { eid: 'ASSESS', data: { edata: { score: 1 } } },
+        { userId: 'test-user', courseId: 'course1', batchId: 'legacyBatch' },
+        expect.any(String)
+      );
     });
   });
 });

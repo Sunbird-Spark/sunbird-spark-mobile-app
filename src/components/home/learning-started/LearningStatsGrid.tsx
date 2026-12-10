@@ -1,12 +1,18 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import './LearningStatsGrid.css';
+import type { LearningTally } from '../../../services/learningPath/learningTally';
 
 interface LearningStatsGridProps {
   totalCourses: number;
   coursesInProgress: number;
   coursesCompleted: number;
   certificationsEarned: number;
+  /**
+   * Paths vs courses behind each count (see `tallyLearning`). When given, the first tile reads
+   * "Total Learning" and each count tile gets a "Paths · Courses" sub-line, as on the portal.
+   */
+  splits?: LearningTally;
 }
 
 const TotalContentsIcon = () => (
@@ -53,13 +59,17 @@ export const LearningStatsGrid: React.FC<LearningStatsGridProps> = ({
   coursesInProgress,
   coursesCompleted,
   certificationsEarned,
+  splits,
 }) => {
   const { t } = useTranslation();
+  const subOf = (key: keyof LearningTally) =>
+    splits ? t('learningSplit', { paths: splits[key].paths, courses: splits[key].courses }) : undefined;
 
   const stats = [
     {
       value: pad(totalCourses),
-      labelKey: 'totalCourses',
+      labelKey: splits ? 'totalLearning' : 'totalCourses',
+      sub: subOf('total'),
       tileBg: 'var(--ion-color-secondary)',
       iconBg: 'rgb(61, 143, 167)',
       icon: <TotalContentsIcon />,
@@ -67,6 +77,7 @@ export const LearningStatsGrid: React.FC<LearningStatsGridProps> = ({
     {
       value: pad(coursesInProgress),
       labelKey: 'inProgress',
+      sub: subOf('inProgress'),
       tileBg: 'var(--ion-color-primary-tint)',
       iconBg: 'rgb(176, 102, 36)',
       icon: <InProgressIcon />,
@@ -74,6 +85,7 @@ export const LearningStatsGrid: React.FC<LearningStatsGridProps> = ({
     {
       value: pad(coursesCompleted),
       labelKey: 'completed',
+      sub: subOf('completed'),
       tileBg: 'rgb(102, 166, 130)',
       iconBg: 'rgb(49, 134, 86)',
       icon: <CompletedIcon />,
@@ -81,6 +93,7 @@ export const LearningStatsGrid: React.FC<LearningStatsGridProps> = ({
     {
       value: pad(certificationsEarned),
       labelKey: 'certificationsEarned',
+      sub: undefined as string | undefined,
       tileBg: 'var(--ion-color-medium)',
       iconBg: 'rgb(116, 76, 101)',
       icon: <CertificationsIcon />,
@@ -102,6 +115,7 @@ export const LearningStatsGrid: React.FC<LearningStatsGridProps> = ({
             </div>
           </div>
           <p className="stats-grid__label">{t(stat.labelKey)}</p>
+          {stat.sub && <p className="stats-grid__sub">{stat.sub}</p>}
         </div>
       ))}
     </div>
