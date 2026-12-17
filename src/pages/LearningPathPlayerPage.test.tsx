@@ -13,6 +13,7 @@ vi.mock('@ionic/react', () => ({
       </div>
     ) : null,
   IonPage: ({ children, className }: any) => <div data-testid="ion-page" className={className}>{children}</div>,
+  IonHeader: ({ children }: any) => <div>{children}</div>,
   IonFooter: ({ children }: any) => <div data-testid="ion-footer">{children}</div>,
   IonToolbar: ({ children }: any) => <div data-testid="ion-toolbar">{children}</div>,
   IonModal: ({ isOpen, children }: any) => (isOpen ? <div data-testid="ion-modal">{children}</div> : null),
@@ -59,6 +60,9 @@ const course = {
   units: [{ identifier: 'leaf1', name: 'Lesson 1', isUnit: false, leafIds: ['leaf1'], children: [] }],
 };
 
+/** Course enrolments by id - being enrolled is what opens a course. */
+const enrolled = (...ids: string[]) => new Map(ids.map((id) => [id, { collectionId: id }]));
+
 function baseLp(overrides: Record<string, unknown> = {}) {
   return {
     model: {
@@ -69,8 +73,7 @@ function baseLp(overrides: Record<string, unknown> = {}) {
     progress: { pct: 30, doneLevels: 0 },
     certificateUnlocked: false,
     pathSummary: { contentStatus: {} },
-    summaryByCollectionId: new Map(),
-    levelStatuses: ['active'],
+    summaryByCollectionId: enrolled('c1'),
     hierarchyRoot: undefined,
     enrollment: { isEnrolled: true, isBatchEnded: false, effectiveContextId: 'ctx1', certPreviewUrl: undefined },
     isLoading: false,
@@ -129,6 +132,13 @@ describe('LearningPathPlayerPage', () => {
     );
   });
 
+  it('goes back to the path from the header arrow', () => {
+    mockUseLearningPath.mockReturnValue(baseLp());
+    render(<LearningPathPlayerPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1', 'back', 'pop');
+  });
+
   it('opens the "Path contents" bottom sheet on crumb click', () => {
     mockUseLearningPath.mockReturnValue(baseLp());
     render(<LearningPathPlayerPage />);
@@ -139,7 +149,7 @@ describe('LearningPathPlayerPage', () => {
   });
 
   // The open leaf is leaf2; here it is the LAST leaf of course 1, and course 2 sits in Level 2.
-  const twoLevels = (level2Status: string, contentStatus: Record<string, number> = {}) =>
+  const twoLevels = (course2Open: boolean, contentStatus: Record<string, number> = {}) =>
     baseLp({
       model: {
         priorAssessment: undefined,
@@ -149,29 +159,56 @@ describe('LearningPathPlayerPage', () => {
           { identifier: 'l2', name: 'Next', index: 1, skills: [], courses: [{ ...course, identifier: 'c2', name: 'Course 2', leafIds: ['c2leaf1'] }] },
         ],
       },
-      levelStatuses: ['completed', level2Status],
+      summaryByCollectionId: course2Open ? enrolled('c1', 'c2') : enrolled('c1'),
       pathSummary: { contentStatus },
     });
 
-  it('carries Next on into the next course once its Level is open', () => {
-    mockUseLearningPath.mockReturnValue(twoLevels('active'));
+  it('carries Next on into the next course once it is open', () => {
+    mockUseLearningPath.mockReturnValue(twoLevels(true));
     render(<LearningPathPlayerPage />);
     fireEvent.click(screen.getByText('learningPath.next'));
     expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/c2/content/c2leaf1', 'none', 'replace');
   });
 
-  it('never steps into a locked Level', () => {
-    mockUseLearningPath.mockReturnValue(twoLevels('locked'));
+  it('never steps into a locked course', () => {
+    mockUseLearningPath.mockReturnValue(twoLevels(false));
     render(<LearningPathPlayerPage />);
     expect(screen.getByText('learningPath.next').closest('button')).toBeDisabled();
+  });
+
+  it('waits on the last item while the next course is locked, then moves on once it opens', () => {
+    vi.useFakeTimers();
+    try {
+      mockUseLearningPath.mockReturnValue(twoLevels(false, { leaf2: 1 }));
+      const { rerender } = render(<LearningPathPlayerPage />);
+      mockUseLearningPath.mockReturnValue(twoLevels(false, { leaf1: 2, leaf2: 2 }));
+      rerender(<LearningPathPlayerPage />);
+      vi.advanceTimersByTime(5000);
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      mockUseLearningPath.mockReturnValue(twoLevels(true, { leaf1: 2, leaf2: 2 }));
+      rerender(<LearningPathPlayerPage />);
+      vi.advanceTimersByTime(1200);
+      expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/c2/content/c2leaf1', 'none', 'replace');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('blocks a direct link to a locked course and goes back to the path', () => {
+    mockUseLearningPath.mockReturnValue(baseLp({ summaryByCollectionId: new Map() }));
+    render(<LearningPathPlayerPage />);
+    expect(screen.queryByTestId('content-player')).not.toBeInTheDocument();
+    expect(screen.getByText('learningPath.courseLockedMessage')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('ok'));
+    expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1', 'back', 'pop');
   });
 
   it('moves on by itself when the open item is completed', () => {
     vi.useFakeTimers();
     try {
-      mockUseLearningPath.mockReturnValue(twoLevels('active', { leaf2: 1 }));
+      mockUseLearningPath.mockReturnValue(twoLevels(true, { leaf2: 1 }));
       const { rerender } = render(<LearningPathPlayerPage />);
-      mockUseLearningPath.mockReturnValue(twoLevels('active', { leaf2: 2 }));
+      mockUseLearningPath.mockReturnValue(twoLevels(true, { leaf2: 2 }));
       rerender(<LearningPathPlayerPage />);
       vi.advanceTimersByTime(1200);
       expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/c2/content/c2leaf1', 'none', 'replace');
@@ -183,7 +220,7 @@ describe('LearningPathPlayerPage', () => {
   // Course 2 is waived by the prior assessment ("You already hold"): Next still goes there - the
   // learner chose to click - but finishing leaf2 does not carry them into it by itself.
   const waivedNext = (contentStatus: Record<string, number> = {}) => {
-    const lp = twoLevels('active', contentStatus);
+    const lp = twoLevels(true, contentStatus);
     return { ...lp, pathSummary: { ...lp.pathSummary, optionalNodes: ['c2'] } };
   };
 
@@ -211,7 +248,7 @@ describe('LearningPathPlayerPage', () => {
   it('does not move on when reopening an item that is already complete', () => {
     vi.useFakeTimers();
     try {
-      mockUseLearningPath.mockReturnValue(twoLevels('active', { leaf2: 2 }));
+      mockUseLearningPath.mockReturnValue(twoLevels(true, { leaf2: 2 }));
       render(<LearningPathPlayerPage />);
       vi.advanceTimersByTime(5000);
       expect(mockRouterPush).not.toHaveBeenCalled();

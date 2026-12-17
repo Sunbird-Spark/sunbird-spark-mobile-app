@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { IonAlert, IonFooter, IonModal, IonPage, IonToolbar, useIonRouter } from '@ionic/react';
+import { IonAlert, IonFooter, IonHeader, IonModal, IonPage, IonToolbar, useIonRouter } from '@ionic/react';
 import { useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAutoAdvanceContent } from '../hooks/useAutoAdvanceContent';
-import { pathLeavesInOrder, type PathLeaf } from '../services/learningPath/learningPathProgress';
+import { isCourseLocked, pathLeavesInOrder, type PathLeaf } from '../services/learningPath/learningPathProgress';
 import { useLearningPath } from '../hooks/useLearningPath';
 import CollectionContentPlayer from '../components/collection/CollectionContentPlayer';
+import { BackIcon } from '../components/icons/CollectionIcons';
 import LPCourseUnitTree from '../components/learningPath/LPCourseUnitTree';
 import LPCertificateCard from '../components/learningPath/LPCertificateCard';
 import type { LPCourseNode, LPLevelNode } from '../types/learningPathTypes';
@@ -59,18 +60,18 @@ const LearningPathPlayerPage: React.FC = () => {
   const currentIndex = leafIds.indexOf(contentId);
 
   // The whole path in reading order, so Next on a course's last leaf carries on into the next
-  // course (and the next Level once it unlocks) instead of stopping at a dead end. Previous/Next
+  // course (once it unlocks) instead of stopping at a dead end. Previous/Next
   // include courses the learner already holds; auto-advance skips them. A leaf outside that order -
   // the prior/outcome assessment, say - steps within its own course.
   const navLeaves = useMemo(
-    () => pathLeavesInOrder(lp.model, lp.summaryByCollectionId, lp.pathSummary, lp.levelStatuses, { includeOptional: true }),
-    [lp.model, lp.summaryByCollectionId, lp.pathSummary, lp.levelStatuses]
+    () => pathLeavesInOrder(lp.model, lp.summaryByCollectionId, lp.pathSummary, { includeOptional: true }).filter((l) => l.open),
+    [lp.model, lp.summaryByCollectionId, lp.pathSummary]
   );
   const advanceLeaves = useMemo(
-    () => pathLeavesInOrder(lp.model, lp.summaryByCollectionId, lp.pathSummary, lp.levelStatuses),
-    [lp.model, lp.summaryByCollectionId, lp.pathSummary, lp.levelStatuses]
+    () => pathLeavesInOrder(lp.model, lp.summaryByCollectionId, lp.pathSummary),
+    [lp.model, lp.summaryByCollectionId, lp.pathSummary]
   );
-  const inCourse = (leaf: string | undefined): PathLeaf | undefined => (leaf ? { courseId, contentId: leaf } : undefined);
+  const inCourse = (leaf: string | undefined): PathLeaf | undefined => (leaf ? { courseId, contentId: leaf, open: true } : undefined);
   const neighbours = (leaves: PathLeaf[]) => {
     const at = leaves.findIndex((l) => l.contentId === contentId && l.courseId === courseId);
     if (at >= 0) return { prev: leaves[at - 1], next: leaves[at + 1] };
@@ -80,9 +81,11 @@ const LearningPathPlayerPage: React.FC = () => {
     };
   };
   const { prev: prevLeaf, next: nextLeaf } = neighbours(navLeaves);
-  const advanceLeaf = neighbours(advanceLeaves).next;
+  // Undefined while the next course is still locked; the advance then waits for it to open.
+  const following = neighbours(advanceLeaves).next;
+  const advanceLeaf = following?.open ? following : undefined;
 
-  const buildContentUrl = (leaf: PathLeaf) =>
+  const buildContentUrl = (leaf: Pick<PathLeaf, 'courseId' | 'contentId'>) =>
     contextIdParam
       ? `/learning-path/${pathId}/batch/${contextIdParam}/course/${leaf.courseId}/content/${leaf.contentId}`
       : `/learning-path/${pathId}/course/${leaf.courseId}/content/${leaf.contentId}`;
@@ -90,7 +93,7 @@ const LearningPathPlayerPage: React.FC = () => {
   // Replace, not push: moving between items keeps ONE player screen, so Back goes to the path page.
   // Stacking a screen per item (Next, auto-advance, the contents sheet) left Back on a phone
   // landing on a URL whose screen Ionic had already dropped - a blank page.
-  const goToLeaf = (leaf: PathLeaf) => router.push(buildContentUrl(leaf), 'none', 'replace');
+  const goToLeaf = (leaf: Pick<PathLeaf, 'courseId' | 'contentId'>) => router.push(buildContentUrl(leaf), 'none', 'replace');
 
   const currentContentStatus = lp.pathSummary?.contentStatus?.[contentId];
 
@@ -143,8 +146,34 @@ const LearningPathPlayerPage: React.FC = () => {
     return null;
   }
 
+  const isLocked = (id: string) => isCourseLocked(lp.model, id, lp.summaryByCollectionId, lp.pathSummary);
+
+  // The rows don't link to a locked course, but a deep link still could.
+  if (isLocked(courseId)) {
+    return (
+      <IonAlert
+        isOpen
+        header={t('learningPath.locked')}
+        message={t('learningPath.courseLockedMessage')}
+        buttons={[{ text: t('ok'), handler: handleClose }]}
+        onDidDismiss={handleClose}
+      />
+    );
+  }
+
   return (
     <IonPage className="lp-player-page">
+      <IonHeader className="ion-no-border">
+        <IonToolbar className="lp-page-header lp-player-header">
+          <div className="lp-page-header-inner">
+            <button type="button" onClick={handleClose} className="lp-page-icon-btn" aria-label={t('back')}>
+              <BackIcon />
+            </button>
+            <span className="lp-page-header-title">{owning.course.name}</span>
+          </div>
+        </IonToolbar>
+      </IonHeader>
+
       <CollectionContentPlayer
         embedded
         contentId={contentId}
@@ -206,12 +235,16 @@ const LearningPathPlayerPage: React.FC = () => {
               </span>
               {level.courses.map((course) => (
                 <div key={course.identifier} className="lp-player-rail-course">
-                  <span className="lp-player-rail-course-name">{course.name}</span>
+                  <span className="lp-player-rail-course-name">
+                    {course.name}
+                    {isLocked(course.identifier) && ` · ${t('learningPath.locked')}`}
+                  </span>
                   {course.units && (
                     <LPCourseUnitTree
                       units={course.units}
                       contentStatus={lp.pathSummary?.contentStatus}
                       activeContentId={course.identifier === courseId ? contentId : undefined}
+                      disabled={isLocked(course.identifier)}
                       onSelectLeaf={(leafId) => {
                         setIsRailOpen(false);
                         goToLeaf({ courseId: course.identifier, contentId: leafId });

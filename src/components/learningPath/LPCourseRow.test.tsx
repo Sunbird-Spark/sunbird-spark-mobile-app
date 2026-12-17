@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import LPCourseRow from './LPCourseRow';
 import type { LPCourseNode } from '../../types/learningPathTypes';
 
-const t = (key: string) => key;
+const t = (key: string, opts?: Record<string, unknown>) =>
+  key === 'learningPath.lessonCount' ? `${opts?.completed}/${opts?.total} lessons` : key;
 const course: LPCourseNode = {
   identifier: 'c1',
   name: 'Course 1',
@@ -15,16 +16,16 @@ const course: LPCourseNode = {
 };
 
 describe('LPCourseRow', () => {
-  it('renders the course name and real completed/total · pct progress', () => {
+  it('renders the course name and real lesson count', () => {
     render(<LPCourseRow course={course} status="active" completed={1} total={3} pct={33} t={t} />);
     expect(screen.getByText('Course 1')).toBeInTheDocument();
-    expect(screen.getByText('1/3 · 33%')).toBeInTheDocument();
+    expect(screen.getByText('1/3 lessons')).toBeInTheDocument();
   });
 
   it('derives completed from pct/total when completed is not explicitly given (back-compat)', () => {
     render(<LPCourseRow course={course} status="active" pct={40} t={t} />);
     // total defaults from course.leafIds.length (3); completed = round(40% of 3) = 1
-    expect(screen.getByText('1/3 · 40%')).toBeInTheDocument();
+    expect(screen.getByText('1/3 lessons')).toBeInTheDocument();
   });
 
   it('shows the status CTA label — start / resume / revisit', () => {
@@ -99,12 +100,12 @@ describe('LPCourseRow', () => {
       expect(container.querySelector('.lp-course-row-check')).toBeInTheDocument();
       expect(screen.queryByText('learningPath.revisit')).not.toBeInTheDocument();
       expect(screen.queryByText('completed')).not.toBeInTheDocument();
-      expect(screen.queryByText('3/3 · 100%')).not.toBeInTheDocument();
+      expect(screen.queryByText('3/3 lessons')).not.toBeInTheDocument();
     });
 
     it('keeps the progress line on a course under way, with a chevron to open it', () => {
       const { container } = render(<LPCourseRow compact course={course} status="active" completed={1} total={3} pct={33} onClick={vi.fn()} t={t} />);
-      expect(screen.getByText('1/3 · 33%')).toBeInTheDocument();
+      expect(screen.getByText('1/3 lessons')).toBeInTheDocument();
       expect(container.querySelector('.lp-course-row-chevron')).toBeInTheDocument();
       expect(screen.queryByText('learningPath.resume')).not.toBeInTheDocument();
     });

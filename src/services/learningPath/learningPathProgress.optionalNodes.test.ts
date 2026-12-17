@@ -36,13 +36,18 @@ function pathSummaryWith(optionalNodes: string[], contentStatus: Record<string, 
   };
 }
 
+/** The learner's enrolment in one course, which is what opens it. */
+const enrolledIn = (courseId: string): ViewerSummaryRecord => ({
+  userId: 'u1', collectionId: courseId, contextId: `batch_1:${courseId}`, active: true, status: 1, progress: 0, contentStatus: {},
+});
+
 describe('optional_nodes — no-op regression guard', () => {
   // The live /summary/v1/read response returns optional_nodes: [] today —
   // every function below must behave exactly as it did before this feature.
   it('computeCourseProgress: optional is false and percentages are unaffected with an empty optional set', () => {
     const summaryByCollectionId = new Map<string, ViewerSummaryRecord>();
     const result = computeCourseProgress(course1, summaryByCollectionId, pathSummaryWith([]));
-    expect(result).toEqual({ pct: 0, completed: 0, total: 2, status: 'notStarted', optional: false });
+    expect(result).toEqual({ pct: 0, completed: 0, total: 2, status: 'notStarted', optional: false, open: false });
   });
 
   it('computeLevelProgress: identical to the plain average with an empty optional set', () => {
@@ -54,7 +59,7 @@ describe('optional_nodes — no-op regression guard', () => {
 
   it('getResumeTarget: unaffected with an empty optional set', () => {
     const pathSummary = pathSummaryWith([], { do_21463158442296934411: 2 });
-    const target = getResumeTarget(model, pathSummary, [pathSummary]);
+    const target = getResumeTarget(model, pathSummary, [pathSummary, enrolledIn(course1.identifier)]);
     expect(target?.contentId).toBe('do_214631592231313408130');
   });
 });
@@ -172,7 +177,7 @@ describe('optional_nodes — outcome/certificate gating', () => {
 describe('optional_nodes — getResumeTarget skips optional leaves', () => {
   it('skips an optional leaf and resumes at the next incomplete one', () => {
     const pathSummary = pathSummaryWith([course1.leafIds[0]!]);
-    expect(getResumeTarget(model, pathSummary, [pathSummary])?.contentId).toBe(course1.leafIds[1]);
+    expect(getResumeTarget(model, pathSummary, [pathSummary, enrolledIn(course1.identifier)])?.contentId).toBe(course1.leafIds[1]);
   });
 
   it('still resumes at lastReadContentId even if it happens to be optional (deliberate open)', () => {
@@ -182,7 +187,7 @@ describe('optional_nodes — getResumeTarget skips optional leaves', () => {
 
   it('when every leaf of a course is optional, resumes into the next course entirely', () => {
     const pathSummary = pathSummaryWith(course1.leafIds);
-    const target = getResumeTarget(model, pathSummary, [pathSummary]);
+    const target = getResumeTarget(model, pathSummary, [pathSummary, enrolledIn(course2.identifier)]);
     expect(target?.collectionId).toBe(course2.identifier);
     expect(target?.contentId).toBe(course2.leafIds[0]);
   });

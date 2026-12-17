@@ -6,6 +6,8 @@ interface LPCourseUnitTreeProps {
   contentStatus?: Record<string, number>;
   activeContentId?: string;
   onSelectLeaf: (leafId: string) => void;
+  /** Leaves are listed but can't be opened (the course is locked). */
+  disabled?: boolean;
   depth?: number;
 }
 
@@ -15,6 +17,7 @@ export const LPCourseUnitTree: React.FC<LPCourseUnitTreeProps> = ({
   contentStatus,
   activeContentId,
   onSelectLeaf,
+  disabled = false,
   depth = 0,
 }) => {
   return (
@@ -28,6 +31,7 @@ export const LPCourseUnitTree: React.FC<LPCourseUnitTreeProps> = ({
               contentStatus={contentStatus}
               activeContentId={activeContentId}
               onSelectLeaf={onSelectLeaf}
+              disabled={disabled}
               depth={depth + 1}
             />
           </div>
@@ -35,6 +39,7 @@ export const LPCourseUnitTree: React.FC<LPCourseUnitTreeProps> = ({
           <button
             type="button"
             key={node.identifier}
+            disabled={disabled}
             className={`ui-button-reset lp-unit-tree-leaf${node.identifier === activeContentId ? ' lp-unit-tree-leaf--active' : ''}`}
             onClick={() => onSelectLeaf(node.identifier)}
           >

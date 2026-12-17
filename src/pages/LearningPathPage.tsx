@@ -13,54 +13,62 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useLearningPath } from '../hooks/useLearningPath';
 import { usePathSkills } from '../hooks/usePathSkills';
+import { computeCourseProgress, courseEntryLeaf } from '../services/learningPath/learningPathProgress';
 import { BackIcon } from '../components/icons/CollectionIcons';
 import PageLoader from '../components/common/PageLoader';
 import BatchSelectSheet from '../components/common/BatchSelectSheet';
 import LPProgressCard from '../components/learningPath/LPProgressCard';
-import LPLedger from '../components/learningPath/LPLedger';
+import LPLedger, { type LPCurrentStep } from '../components/learningPath/LPLedger';
 import LPCertificateCard from '../components/learningPath/LPCertificateCard';
 import LPPathIntro from '../components/learningPath/LPPathIntro';
 import './LearningPathPage.css';
 
-// Primary Start/Resume CTA for an enrolled learner. Prefers `resumeTarget`
-// (the exact last-viewed leaf) so "Resume" genuinely continues where the
-// learner left off; falls back to the first actionable gate when nothing
-// has been touched yet (a fresh enrolment has no Viewer Service summary
-// record yet, so `resumeTarget` is null — this is the COMMON case right
-// after joining, not an edge case).
-function getPrimaryAction(
+/** Skills held out of the path's total; undefined until the profile has loaded. */
+function skillCountsOf({ isLoading, summary }: ReturnType<typeof usePathSkills>): { held: number; total: number } | undefined {
+  return isLoading || !summary ? undefined : { held: summary.held, total: summary.total };
+}
+
+/** A path with nothing in it: the id matched no path. */
+function isEmptyPath({ levels, priorAssessment, outcomeAssessment }: ReturnType<typeof useLearningPath>['model']): boolean {
+  return levels.length === 0 && !priorAssessment && !outcomeAssessment;
+}
+
+// What the learner should do next; its row in the list carries the Start/Resume pill. Prefers
+// `resumeTarget` (the exact last-viewed leaf); falls back to the first actionable step when there is
+// none, which is common right after joining: a fresh enrolment may have no summary record yet.
+function getCurrentStep(
   lp: ReturnType<typeof useLearningPath>,
   nav: {
     openCourse: (courseId: string, contentId: string) => void;
     goPrior: () => void;
-    goLevel: (levelId: string) => void;
     goOutcome: () => void;
-    goComplete: () => void;
   }
-): { labelKey: string; onClick: () => void } | null {
-  const resume = lp.resumeTarget;
-  if (resume) {
-    return {
-      labelKey: lp.progress.pct > 0 ? 'learningPath.resume' : 'learningPath.start',
-      onClick: () => nav.openCourse(resume.collectionId, resume.contentId),
-    };
+): LPCurrentStep | undefined {
+  const { model, resumeTarget, summaryByCollectionId, pathSummary } = lp;
+  // A finished path has nothing left to do; its optional courses still open from their own rows.
+  const outcomePending = Boolean(model.outcomeAssessment) && !lp.outcomeState.done;
+  if (lp.progress.pct >= 100 && !outcomePending) return undefined;
+  if (resumeTarget) {
+    const { collectionId, contentId } = resumeTarget;
+    return { courseId: collectionId, onOpen: () => nav.openCourse(collectionId, contentId) };
   }
-  if (lp.model.priorAssessment && !lp.priorState.done) {
-    return { labelKey: 'learningPath.startAssessment', onClick: nav.goPrior };
+  if (model.priorAssessment && !lp.priorState.done) {
+    return { courseId: model.priorAssessment.identifier, onOpen: nav.goPrior };
   }
-  const firstUnlockedLevelIndex = lp.levelStatuses.findIndex((s) => s !== 'locked' && s !== 'completed');
-  if (firstUnlockedLevelIndex >= 0) {
-    const level = lp.model.levels[firstUnlockedLevelIndex];
-    return { labelKey: 'learningPath.start', onClick: () => nav.goLevel(level.identifier) };
+  const next = model.levels
+    .flatMap((level) => level.courses)
+    .find((course) => {
+      const { open, optional, status } = computeCourseProgress(course, summaryByCollectionId, pathSummary);
+      return open && !optional && status !== 'completed';
+    });
+  if (next) {
+    const leaf = courseEntryLeaf(next, summaryByCollectionId, pathSummary);
+    return { courseId: next.identifier, onOpen: () => nav.openCourse(next.identifier, leaf) };
   }
-  if (lp.model.outcomeAssessment && lp.outcomeState.unlocked && !lp.outcomeState.done) {
-    return { labelKey: 'learningPath.startAssessment', onClick: nav.goOutcome };
+  if (model.outcomeAssessment && lp.outcomeState.unlocked && !lp.outcomeState.done) {
+    return { courseId: model.outcomeAssessment.identifier, onOpen: nav.goOutcome };
   }
-  // A finished path with no certificate has no certificate card, so its summary link lives here.
-  if (lp.certificateUnlocked && lp.enrollment.hasCertTemplate === false) {
-    return { labelKey: 'learningPath.viewCompletionSummary', onClick: nav.goComplete };
-  }
-  return null;
+  return undefined;
 }
 
 const LearningPathPage: React.FC = () => {
@@ -127,9 +135,11 @@ const LearningPathPage: React.FC = () => {
   const priorProgress = lp.priorState.progress;
   const outcomeProgress = lp.outcomeState.progress;
 
-  const primaryAction = getPrimaryAction(lp, { openCourse, goPrior, goLevel, goOutcome, goComplete });
+  const currentStep = getCurrentStep(lp, { openCourse, goPrior, goOutcome });
+  // A finished path with no certificate has no certificate card, so its summary link lives here.
+  const showSummaryButton = !currentStep && lp.certificateUnlocked && lp.enrollment.hasCertTemplate === false;
 
-  const isNotFound = !lp.isLoading && !lp.isError && lp.model.levels.length === 0 && !lp.model.priorAssessment && !lp.model.outcomeAssessment;
+  const isNotFound = !lp.isLoading && !lp.isError && isEmptyPath(lp.model);
 
   let pathBody: React.ReactNode;
   if (lp.isCreatorViewingOwnPath) {
@@ -142,11 +152,7 @@ const LearningPathPage: React.FC = () => {
           progressPct={lp.progress.pct}
           doneLevels={lp.progress.doneLevels}
           batchEndDate={lp.enrollment.batchEndDate}
-          skillCounts={
-            pathSkills.isLoading || !pathSkills.summary
-              ? undefined
-              : { held: pathSkills.summary.held, total: pathSkills.summary.total }
-          }
+          skillCounts={skillCountsOf(pathSkills)}
           role={pathSkills.isLoading ? undefined : pathSkills.role}
           skillName={pathSkills.name}
           t={t}
@@ -168,6 +174,7 @@ const LearningPathPage: React.FC = () => {
           heldCodes={pathSkills.heldCodes}
           skillName={pathSkills.name}
           isEnrolled={lp.enrollment.isEnrolled}
+          current={currentStep}
           t={t}
         />
         <LPCertificateCard
@@ -178,10 +185,10 @@ const LearningPathPage: React.FC = () => {
           onViewSummary={goComplete}
           t={t}
         />
-        {primaryAction && (
+        {showSummaryButton && (
           <div className="lp-bottom-cta-wrap">
-            <button type="button" className="lp-bottom-cta" onClick={primaryAction.onClick}>
-              <span className="lp-bottom-cta-text">{t(primaryAction.labelKey)}</span>
+            <button type="button" className="lp-bottom-cta" onClick={goComplete}>
+              <span className="lp-bottom-cta-text">{t('learningPath.viewCompletionSummary')}</span>
             </button>
           </div>
         )}

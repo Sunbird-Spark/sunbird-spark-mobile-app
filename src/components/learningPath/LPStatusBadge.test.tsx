@@ -11,7 +11,7 @@ describe('LPStatusBadge', () => {
     ['active', 'inProgress'],
     ['notStarted', 'notStarted'],
     ['locked', 'learningPath.locked'],
-    ['waived', 'learningPath.waived'],
+    ['waived', 'learningPath.optional'],
     ['credited', 'learningPath.credited'],
     ['creditedPending', 'learningPath.creditedPending'],
   ];

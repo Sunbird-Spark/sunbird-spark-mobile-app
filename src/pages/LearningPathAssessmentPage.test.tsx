@@ -36,6 +36,8 @@ const { mockUseLearningPath, mockUseAssessmentReadMap, mockUseStoredAssessmentSc
 }));
 vi.mock('../hooks/useLearningPath', () => ({ useLearningPath: mockUseLearningPath }));
 
+vi.mock('../hooks/useQuestionCount', () => ({ useQuestionCount: () => 2 }));
+
 const { mockUsePathSkills } = vi.hoisted(() => ({ mockUsePathSkills: vi.fn() }));
 vi.mock('../hooks/usePathSkills', () => ({ usePathSkills: mockUsePathSkills }));
 
@@ -108,8 +110,18 @@ describe('LearningPathAssessmentPage (prior variant)', () => {
     mockUseLearningPath.mockReturnValue(baseLp());
     render(<LearningPathAssessmentPage variant="prior" />);
     expect(screen.getByText('Data readiness check')).toBeInTheDocument();
-    expect(screen.getByText('1')).toBeInTheDocument(); // question count
+    expect(screen.getByText('2')).toBeInTheDocument(); // question count
     expect(screen.getByText('name:sql-basics')).toBeInTheDocument();
+  });
+
+  it('looks attempts up under the path, where the player saves them', () => {
+    mockUseLearningPath.mockReturnValue(baseLp());
+    mockUseAssessmentReadMap.mockReturnValue({ [priorCourse.leafIds[0]]: { score: 20, maxScore: 20, attempts: 3 } });
+    render(<LearningPathAssessmentPage variant="prior" />);
+    expect(mockUseAssessmentReadMap).toHaveBeenCalledWith('lp1', 'ctx1', priorCourse.leafIds);
+    expect(mockUseStoredAssessmentScores).toHaveBeenCalledWith('lp1');
+    expect(screen.getByText('20/20')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   // "Skills assessed" marks a skill held only when the profile holds it - the My Skills rule.
@@ -125,18 +137,6 @@ describe('LearningPathAssessmentPage (prior variant)', () => {
     mockUseLearningPath.mockReturnValue(baseLp());
     render(<LearningPathAssessmentPage variant="prior" />);
     expect(screen.getByText('learningPath.startAssessment')).toBeInTheDocument();
-  });
-
-  it('shows the "skip to level 1" link only for Fixed policy', () => {
-    mockUseLearningPath.mockReturnValue(baseLp({ policy: 'Fixed' }));
-    render(<LearningPathAssessmentPage variant="prior" />);
-    expect(screen.getByText('learningPath.skipToLevel1')).toBeInTheDocument();
-  });
-
-  it('does not show the skip link for Diagnostic policy', () => {
-    mockUseLearningPath.mockReturnValue(baseLp({ policy: 'Diagnostic' }));
-    render(<LearningPathAssessmentPage variant="prior" />);
-    expect(screen.queryByText('learningPath.skipToLevel1')).not.toBeInTheDocument();
   });
 
   it('navigates to the player on Start assessment', () => {

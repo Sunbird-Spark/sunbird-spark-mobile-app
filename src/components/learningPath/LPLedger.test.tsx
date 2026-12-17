@@ -4,7 +4,7 @@ import LPLedger from './LPLedger';
 import type { LearningPathModel } from '../../types/learningPathTypes';
 
 vi.mock('@ionic/react', () => ({
-  IonAccordionGroup: ({ children }: any) => <div data-testid="accordion-group">{children}</div>,
+  IonAccordionGroup: ({ children, value }: any) => <div data-testid="accordion-group" data-value={value}>{children}</div>,
   IonAccordion: ({ children, disabled, value }: any) => (
     <div data-testid="accordion" data-disabled={disabled} data-value={value}>{children}</div>
   ),
@@ -46,7 +46,8 @@ const baseProps = {
   priorDone: true,
   outcomeProgress: null,
   outcomeUnlocked: false,
-  summaryByCollectionId: new Map(),
+  // The learner is enrolled in Course 1, which is what opens it.
+  summaryByCollectionId: new Map([['c1', { userId: 'u1', active: true, status: 0, progress: 0, contentStatus: {} }]]),
   pathSummary: undefined,
   onOpenPrior: vi.fn(),
   onOpenOutcome: vi.fn(),
@@ -97,6 +98,15 @@ describe('LPLedger', () => {
     expect(screen.queryByText(/learningPath.openLevelDetail/)).not.toBeInTheDocument();
   });
 
+  it('locks a course the learner is not enrolled in yet, even in an open level', () => {
+    const onOpenCourse = vi.fn();
+    render(
+      <LPLedger {...baseProps} levelStatuses={['active']} summaryByCollectionId={new Map()} onOpenCourse={onOpenCourse} />
+    );
+    fireEvent.click(screen.getByText('Course 1'));
+    expect(onOpenCourse).not.toHaveBeenCalled();
+  });
+
   it('says "Enrol to start" on a locked level\'s courses before the learner joins', () => {
     render(<LPLedger {...baseProps} levelStatuses={['locked']} isEnrolled={false} />);
     expect(screen.getByText('learningPath.enrolToStart')).toBeInTheDocument();
@@ -107,8 +117,8 @@ describe('LPLedger', () => {
     expect(screen.getByText('Course 1')).toBeInTheDocument();
     // No name resolver given: the code is de-slugged rather than shown raw.
     expect(screen.getByText('Skill a')).toBeInTheDocument();
-    // computeCourseProgress on an untouched summary map: 0/2 · 0% (real, not the level's 50% average)
-    expect(screen.getByText('0/2 · 0%')).toBeInTheDocument();
+    // computeCourseProgress on an untouched summary map: 0 of 2 lessons (real, not the level's 50% average)
+    expect(screen.getByText('learningPath.lessonCount:{"completed":0,"total":2}')).toBeInTheDocument();
   });
 
   // Same gained rule as My Skills: a chip is gained only when the skill profile holds the code.
@@ -129,6 +139,31 @@ describe('LPLedger', () => {
     render(<LPLedger {...baseProps} levelStatuses={['active']} onOpenCourse={onOpenCourse} />);
     fireEvent.click(screen.getByText('Course 1'));
     expect(onOpenCourse).toHaveBeenCalledWith('c1', 'r1');
+  });
+
+  it('puts Start on the row the learner is at, and tapping it runs that step', () => {
+    const onOpen = vi.fn();
+    render(<LPLedger {...baseProps} current={{ courseId: 'prior1', onOpen }} />);
+    expect(screen.getAllByText('learningPath.start')).toHaveLength(1);
+    fireEvent.click(screen.getByText('learningPath.start'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(baseProps.onOpenPrior).not.toHaveBeenCalled();
+  });
+
+  it('says Resume on a course under way and opens the level that holds it', () => {
+    const second = { ...model.levels[0], identifier: 'l2', courses: [{ ...model.levels[0].courses[0], identifier: 'c2', name: 'Course 2' }] };
+    const underWay = { userId: 'u1', active: true, status: 1, progress: 1, contentStatus: { r1: 2 } };
+    render(
+      <LPLedger
+        {...baseProps}
+        model={{ ...model, levels: [model.levels[0], second] }}
+        levelStatuses={['completed', 'active']}
+        summaryByCollectionId={new Map([['c2', underWay]])}
+        current={{ courseId: 'c2', onOpen: vi.fn() }}
+      />
+    );
+    expect(screen.getByText('learningPath.resume').closest('button')).toHaveTextContent('Course 2');
+    expect(screen.getByTestId('accordion-group')).toHaveAttribute('data-value', 'l2');
   });
 
   it('fires onOpenLevel with the level id when "Open level detail" is clicked', () => {

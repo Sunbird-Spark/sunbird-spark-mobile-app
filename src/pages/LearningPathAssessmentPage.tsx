@@ -4,11 +4,14 @@ import { useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useLearningPath } from '../hooks/useLearningPath';
 import { usePathSkills } from '../hooks/usePathSkills';
+import { useQuestionCount } from '../hooks/useQuestionCount';
 import { useAssessmentReadMap, useStoredAssessmentScores } from '../hooks/useAssessmentScores';
 import { mergeAssessmentSources, resolveAssessmentInfo } from '../services/learningPath/learningPathAssessment';
 import { BackIcon } from '../components/icons/CollectionIcons';
 import PageLoader from '../components/common/PageLoader';
 import './LearningPathAssessmentPage.css';
+
+const NO_IDS: string[] = [];
 
 interface LearningPathAssessmentPageProps {
   variant: 'prior' | 'outcome';
@@ -29,8 +32,10 @@ const LearningPathAssessmentPage: React.FC<LearningPathAssessmentPageProps> = ({
   // Held = in the skill profile from any source - the same "gained" set My Skills uses.
   const pathSkills = usePathSkills(lp.model, lp.summaryByCollectionId, lp.pathSummary);
 
-  const localScores = useStoredAssessmentScores(course?.identifier);
-  const serverScores = useAssessmentReadMap(course?.identifier, lp.enrollment.effectiveContextId, course?.leafIds ?? []);
+  // Attempts are written against the path, not the assessment course (see the player's `lpContext`).
+  const localScores = useStoredAssessmentScores(pathId);
+  const serverScores = useAssessmentReadMap(pathId, lp.enrollment.effectiveContextId, course?.leafIds ?? NO_IDS);
+  const questionCount = useQuestionCount(course?.leafIds ?? NO_IDS);
   const assessmentInfo = useMemo(() => {
     if (!course) return null;
     const merged = mergeAssessmentSources(lp.pathSummary, localScores, serverScores);
@@ -38,7 +43,6 @@ const LearningPathAssessmentPage: React.FC<LearningPathAssessmentPageProps> = ({
   }, [course, lp.pathSummary, localScores, serverScores]);
 
   const isUnlocked = variant === 'prior' ? true : lp.outcomeState.unlocked;
-  const canSkip = variant === 'prior' && lp.policy === 'Fixed';
 
   const handleBack = () => {
     if (location.state?.parentRoute) {
@@ -55,15 +59,6 @@ const LearningPathAssessmentPage: React.FC<LearningPathAssessmentPageProps> = ({
     const base = contextIdParam
       ? `/learning-path/${pathId}/batch/${contextIdParam}/course/${course.identifier}/content/${firstLeaf}`
       : `/learning-path/${pathId}/course/${course.identifier}/content/${firstLeaf}`;
-    router.push(base, 'forward', 'push');
-  };
-
-  const handleSkipToLevel1 = () => {
-    if (!pathId || lp.model.levels.length === 0) return;
-    const firstLevel = lp.model.levels[0];
-    const base = contextIdParam
-      ? `/learning-path/${pathId}/batch/${contextIdParam}/level/${firstLevel.identifier}`
-      : `/learning-path/${pathId}/level/${firstLevel.identifier}`;
     router.push(base, 'forward', 'push');
   };
 
@@ -99,7 +94,7 @@ const LearningPathAssessmentPage: React.FC<LearningPathAssessmentPageProps> = ({
               <div className="lp-assessment-stat-strip">
                 <div className="lp-progress-stat">
                   <span className="lp-progress-stat-label">{t('learningPath.questions')}</span>
-                  <span className="lp-progress-stat-value">{course.questionCount ?? course.leafIds.length}</span>
+                  <span className="lp-progress-stat-value">{questionCount ?? '—'}</span>
                 </div>
                 <div className="lp-progress-stat">
                   <span className="lp-progress-stat-label">{t('bestScore')}</span>
@@ -143,11 +138,6 @@ const LearningPathAssessmentPage: React.FC<LearningPathAssessmentPageProps> = ({
                 <div className="lp-assessment-locked-note">{t('learningPath.outcomeLocked')}</div>
               ) : (
                 <div className="lp-bottom-cta-wrap">
-                  {canSkip && (
-                    <button type="button" className="lp-assessment-skip-link" onClick={handleSkipToLevel1}>
-                      {t('learningPath.skipToLevel1')}
-                    </button>
-                  )}
                   <button type="button" className="lp-bottom-cta" onClick={handleStart}>
                     <span className="lp-bottom-cta-text">{t('learningPath.startAssessment')}</span>
                   </button>

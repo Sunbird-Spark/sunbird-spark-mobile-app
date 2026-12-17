@@ -113,7 +113,7 @@ const LearningPathLevelPage: React.FC = () => {
                   <LPCourseRow
                     key={course.identifier}
                     course={course}
-                    status={courseProgresses[i]?.status ?? 'notStarted'}
+                    status={courseProgresses[i]?.open ? courseProgresses[i].status : 'locked'}
                     completed={courseProgresses[i]?.completed}
                     total={courseProgresses[i]?.total}
                     pct={courseProgresses[i]?.pct ?? 0}

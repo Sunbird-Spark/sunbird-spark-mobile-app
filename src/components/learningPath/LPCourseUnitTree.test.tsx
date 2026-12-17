@@ -43,4 +43,12 @@ describe('LPCourseUnitTree', () => {
     expect(statuses[1]).toHaveAttribute('data-complete', 'true');
     expect(statuses[0]).toHaveAttribute('data-complete', 'false');
   });
+
+  it('lists the leaves of a locked course without letting them open', () => {
+    const onSelectLeaf = vi.fn();
+    render(<LPCourseUnitTree units={units} disabled onSelectLeaf={onSelectLeaf} />);
+    fireEvent.click(screen.getByText('Lesson 1'));
+    fireEvent.click(screen.getByText('Lesson 2'));
+    expect(onSelectLeaf).not.toHaveBeenCalled();
+  });
 });

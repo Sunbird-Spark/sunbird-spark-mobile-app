@@ -34,8 +34,9 @@ vi.mock('../components/learningPath/LPProgressCard', () => ({
   default: ({ progressPct }: any) => <div data-testid="lp-progress-card">{progressPct}%</div>,
 }));
 vi.mock('../components/learningPath/LPLedger', () => ({
-  default: ({ onOpenPrior, onOpenOutcome, onOpenLevel, onOpenCourse }: any) => (
+  default: ({ onOpenPrior, onOpenOutcome, onOpenLevel, onOpenCourse, current }: any) => (
     <div data-testid="lp-ledger">
+      {current && <button onClick={current.onOpen}>current:{current.courseId}</button>}
       <button onClick={onOpenPrior}>ledger-open-prior</button>
       <button onClick={onOpenOutcome}>ledger-open-outcome</button>
       <button onClick={() => onOpenLevel('l1')}>ledger-open-level</button>
@@ -360,80 +361,86 @@ describe('LearningPathPage', () => {
     });
   });
 
-  describe('primary Start/Resume CTA', () => {
-    it('shows "Resume" and opens the player at the resumeTarget when one exists', () => {
+  describe('current step', () => {
+    const courseOf = (identifier: string) => ({
+      identifier, name: identifier, leafNodesCount: 1, leafIds: [`${identifier}-leaf`], skills: [], skillCodes: [], isAssessmentCourse: false,
+    });
+    const levelsOf = (...courseIds: string[]) =>
+      courseIds.map((id, index) => ({ identifier: `l${index + 1}`, name: id, index, skills: [], skillCodes: [], courses: [courseOf(id)] }));
+    const enrolledIn = (...ids: string[]) => new Map(ids.map((id) => [id, { collectionId: id, contentStatus: {} }]));
+    const lpWith = (model: Record<string, unknown>, rest: Record<string, unknown> = {}) => {
+      const lp = enrolledLp();
+      return { ...lp, model: { ...lp.model, ...model }, resumeTarget: null, ...rest };
+    };
+
+    it('is the resume target, opened at its exact item, with no button at the bottom', () => {
       mockUseLearningPath.mockReturnValue({
         ...enrolledLp(),
-        progress: { pct: 40, completed: 0, total: 0, doneLevels: 0, levelCount: 1 },
         resumeTarget: { collectionId: 'course1', contentId: 'leafX', contextId: 'ctx1' },
       });
-      render(<LearningPathPage />);
-      fireEvent.click(screen.getByText('learningPath.resume'));
+      const { container } = render(<LearningPathPage />);
+      fireEvent.click(screen.getByText('current:course1'));
       expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/course1/content/leafX', 'forward', 'push');
+      expect(container.querySelector('.lp-bottom-cta')).toBeNull();
     });
 
-    it('shows "Start" (not "Resume") when resumeTarget exists but progress is 0%', () => {
-      mockUseLearningPath.mockReturnValue({
-        ...enrolledLp(),
-        progress: { pct: 0, completed: 0, total: 0, doneLevels: 0, levelCount: 1 },
-        resumeTarget: { collectionId: 'course1', contentId: 'leafX', contextId: 'ctx1' },
-      });
+    it('falls back to a pending prior assessment when there is no resume target yet', () => {
+      mockUseLearningPath.mockReturnValue(
+        lpWith({ priorAssessment: courseOf('prior1') }, { priorState: { progress: null, done: false } })
+      );
       render(<LearningPathPage />);
-      expect(screen.getByText('learningPath.start')).toBeInTheDocument();
-    });
-
-    it('falls back to the prior assessment gate when there is no resumeTarget yet and prior is pending', () => {
-      mockUseLearningPath.mockReturnValue({
-        ...enrolledLp(),
-        model: {
-          ...enrolledLp().model,
-          priorAssessment: { identifier: 'prior1', name: 'Prior', leafNodesCount: 1, leafIds: ['q1'], skills: [], skillCodes: [], isAssessmentCourse: true },
-        },
-        priorState: { progress: null, done: false },
-        resumeTarget: null,
-      });
-      render(<LearningPathPage />);
-      fireEvent.click(screen.getByText('learningPath.startAssessment'));
+      fireEvent.click(screen.getByText('current:prior1'));
       expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/prior', 'forward', 'push');
     });
 
-    it('falls back to the first unlocked level when there is no resumeTarget and no pending prior', () => {
-      mockUseLearningPath.mockReturnValue({
-        ...enrolledLp(),
-        levelStatuses: ['active'],
-        resumeTarget: null,
-      });
+    it('falls back to the first open course that is not optional', () => {
+      mockUseLearningPath.mockReturnValue(
+        lpWith(
+          { levels: levelsOf('c1', 'c2', 'c3') },
+          { summaryByCollectionId: enrolledIn('c2'), pathSummary: { contentStatus: {}, optionalNodes: ['c1'] } }
+        )
+      );
       render(<LearningPathPage />);
-      fireEvent.click(screen.getByText('learningPath.start'));
-      expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/level/l1', 'forward', 'push');
+      fireEvent.click(screen.getByText('current:c2'));
+      expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/c2/content/c2-leaf', 'forward', 'push');
     });
 
-    it('falls back to the outcome gate once every level is complete and outcome is pending', () => {
-      mockUseLearningPath.mockReturnValue({
-        ...enrolledLp(),
-        model: {
-          ...enrolledLp().model,
-          outcomeAssessment: { identifier: 'outcome1', name: 'Outcome', leafNodesCount: 1, leafIds: ['q2'], skills: [], skillCodes: [], isAssessmentCourse: true },
-        },
-        levelStatuses: ['completed'],
-        outcomeState: { progress: null, unlocked: true, done: false },
-        resumeTarget: null,
-      });
+    it('falls back to the outcome assessment once it opens', () => {
+      mockUseLearningPath.mockReturnValue(
+        lpWith(
+          { levels: [], outcomeAssessment: courseOf('outcome1') },
+          { outcomeState: { progress: null, unlocked: true, done: false } }
+        )
+      );
       render(<LearningPathPage />);
-      fireEvent.click(screen.getByText('learningPath.startAssessment'));
+      fireEvent.click(screen.getByText('current:outcome1'));
       expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/outcome', 'forward', 'push');
     });
 
-    it('renders no CTA once the path is fully complete', () => {
+    it('is nothing while every course is still locked', () => {
+      mockUseLearningPath.mockReturnValue(lpWith({ levels: levelsOf('c1') }, { summaryByCollectionId: new Map() }));
+      render(<LearningPathPage />);
+      expect(screen.queryByText(/^current:/)).not.toBeInTheDocument();
+    });
+
+    it('is nothing on a finished path, even with an optional course left to resume', () => {
+      mockUseLearningPath.mockReturnValue({
+        ...enrolledLp(),
+        progress: { ...enrolledLp().progress, pct: 100 },
+        resumeTarget: { collectionId: 'course1', contentId: 'leafX', contextId: 'ctx1' },
+      });
+      render(<LearningPathPage />);
+      expect(screen.queryByText(/^current:/)).not.toBeInTheDocument();
+    });
+
+    it('is nothing once the path is fully complete', () => {
       mockUseLearningPath.mockReturnValue({
         ...enrolledLp(),
         levelStatuses: ['completed'],
         resumeTarget: null,
       });
       render(<LearningPathPage />);
-      expect(screen.queryByText('learningPath.start')).not.toBeInTheDocument();
-      expect(screen.queryByText('learningPath.resume')).not.toBeInTheDocument();
-      expect(screen.queryByText('learningPath.startAssessment')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^current:/)).not.toBeInTheDocument();
     });
   });
 });

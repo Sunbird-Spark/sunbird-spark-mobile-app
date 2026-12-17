@@ -53,10 +53,11 @@ function pathSkills(held: string[] = [], pending: string[] = [], overrides: Reco
     ...overrides,
   };
 }
+const { mockComputeCourseProgress } = vi.hoisted(() => ({ mockComputeCourseProgress: vi.fn() }));
 vi.mock('../services/learningPath/learningPathProgress', async (importOriginal) => ({
   // The real `courseEntryLeaf`: a course row opens at its first unfinished item.
   ...(await importOriginal<typeof import('../services/learningPath/learningPathProgress')>()),
-  computeCourseProgress: vi.fn(() => ({ pct: 40, completed: 0, total: 2, status: 'active' })),
+  computeCourseProgress: mockComputeCourseProgress,
 }));
 
 function baseLp(overrides: Record<string, unknown> = {}) {
@@ -94,6 +95,7 @@ describe('LearningPathLevelPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUsePathSkills.mockReturnValue(pathSkills());
+    mockComputeCourseProgress.mockReturnValue({ pct: 40, completed: 0, total: 2, status: 'active', open: true });
   });
 
   it('shows the loading state', () => {
@@ -150,6 +152,14 @@ describe('LearningPathLevelPage', () => {
     render(<LearningPathLevelPage />);
     fireEvent.click(screen.getByText('Course 1'));
     expect(mockRouterPush).toHaveBeenCalledWith('/learning-path/lp1/course/c1/content/r2', 'forward', 'push');
+  });
+
+  it('does not open a locked course inside an open level', () => {
+    mockComputeCourseProgress.mockReturnValue({ pct: 0, completed: 0, total: 2, status: 'notStarted', open: false });
+    mockUseLearningPath.mockReturnValue(baseLp());
+    render(<LearningPathLevelPage />);
+    fireEvent.click(screen.getByText('Course 1'));
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   it('does not navigate when the level is locked', () => {

@@ -41,17 +41,29 @@ const GateRow: React.FC<{
   name: string;
   status: GateStatus;
   onOpen?: () => void;
+  /** Start/Resume pill, in place of the status, when this is where the learner is at. */
+  actionLabel?: string;
   t: LPTFunction;
-}> = ({ label, name, status, onOpen, t }) => (
+}> = ({ label, name, status, onOpen, actionLabel, t }) => (
   <GateShell onOpen={onOpen}>
     <LPStepMarker status={status} label="•" />
     <div className="lp-step-text">
       <span className="lp-step-eyebrow">{label}</span>
       <span className="lp-step-name">{name}</span>
     </div>
-    <span className={`lp-step-status lp-step-status--${status}`}>{t(STATUS_LABEL_KEY[status])}</span>
+    {actionLabel ? (
+      <span className="lp-row-action">{actionLabel}</span>
+    ) : (
+      <span className={`lp-step-status lp-step-status--${status}`}>{t(STATUS_LABEL_KEY[status])}</span>
+    )}
   </GateShell>
 );
+
+/** The course or assessment the learner should do next, and what starting it does. */
+export interface LPCurrentStep {
+  courseId: string;
+  onOpen: () => void;
+}
 
 interface LPLedgerProps {
   model: LearningPathModel;
@@ -78,6 +90,8 @@ interface LPLedgerProps {
   skillName?: (code: string) => string;
   /** Defaults to `true`. When `false`, a locked level's courses read "Enrol to start" rather than "Locked". */
   isEnrolled?: boolean;
+  /** Its row carries the Start/Resume pill, and its level starts open. */
+  current?: LPCurrentStep;
   t: LPTFunction;
 }
 
@@ -111,8 +125,18 @@ export const LPLedger: React.FC<LPLedgerProps> = ({
   heldCodes,
   skillName,
   isEnrolled = true,
+  current,
   t,
 }) => {
+  const isCurrent = (courseId: string) => current?.courseId === courseId;
+  const actionLabelOf = (courseId: string, status: string | undefined) => {
+    if (!isCurrent(courseId)) return undefined;
+    return t(status === 'active' ? 'learningPath.resume' : 'learningPath.start');
+  };
+  const openLevel =
+    model.levels.find((level) => level.courses.some((course) => isCurrent(course.identifier))) ?? model.levels[0];
+  const outcomeIsCurrent = !!model.outcomeAssessment && isCurrent(model.outcomeAssessment.identifier);
+  const openOutcome = outcomeIsCurrent ? current?.onOpen : onOpenOutcome;
   return (
     <div className="lp-ledger">
       <div className="lp-ledger-head">
@@ -125,12 +149,13 @@ export const LPLedger: React.FC<LPLedgerProps> = ({
           label={t('learningPath.priorAssessment')}
           name={model.priorAssessment.name}
           status={gateStatusOf(priorDone, priorProgress?.status)}
-          onOpen={onOpenPrior}
+          onOpen={isCurrent(model.priorAssessment.identifier) ? current?.onOpen : onOpenPrior}
+          actionLabel={actionLabelOf(model.priorAssessment.identifier, priorProgress?.status)}
           t={t}
         />
       )}
 
-      <IonAccordionGroup className="lp-ledger-accordion-group" value={model.levels[0]?.identifier}>
+      <IonAccordionGroup className="lp-ledger-accordion-group" value={openLevel?.identifier}>
         {model.levels.map((level, i) => {
           const progress = levelProgress[i];
           const status = levelStatuses[i];
@@ -187,13 +212,18 @@ export const LPLedger: React.FC<LPLedgerProps> = ({
                         key={course.identifier}
                         compact
                         course={course}
-                        status={locked ? 'locked' : courseProgress.status}
+                        status={locked || !courseProgress.open ? 'locked' : courseProgress.status}
                         {...(locked && !isEnrolled ? { lockedLabel: t('learningPath.enrolToStart') } : {})}
                         completed={courseProgress.completed}
                         total={courseProgress.total}
                         pct={courseProgress.pct}
                         isOptional={courseProgress.optional}
-                        onClick={() => onOpenCourse(course.identifier, courseEntryLeaf(course, summaryByCollectionId, pathSummary))}
+                        actionLabel={actionLabelOf(course.identifier, courseProgress.status)}
+                        onClick={
+                          isCurrent(course.identifier)
+                            ? current?.onOpen
+                            : () => onOpenCourse(course.identifier, courseEntryLeaf(course, summaryByCollectionId, pathSummary))
+                        }
                         t={t}
                       />
                     );
@@ -215,7 +245,8 @@ export const LPLedger: React.FC<LPLedgerProps> = ({
           label={t('learningPath.outcomeAssessment')}
           name={model.outcomeAssessment.name}
           status={outcomeUnlocked ? gateStatusOf(outcomeProgress?.status === 'completed', outcomeProgress?.status) : 'locked'}
-          onOpen={outcomeUnlocked ? onOpenOutcome : undefined}
+          onOpen={outcomeUnlocked ? openOutcome : undefined}
+          actionLabel={outcomeUnlocked ? actionLabelOf(model.outcomeAssessment.identifier, outcomeProgress?.status) : undefined}
           t={t}
         />
       )}

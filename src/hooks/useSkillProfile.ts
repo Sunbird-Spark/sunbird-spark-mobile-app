@@ -205,3 +205,19 @@ export function useSkillFrameworks(frameworkIds: string[]): {
     isError: metaQueries.some((q) => q.isError),
   };
 }
+
+/** When to re-read the skill profile after an assessment: skills are awarded a little after it. */
+export const SKILL_REFRESH_DELAYS_MS = [3_000, 10_000, 30_000];
+
+/**
+ * Re-reads the skill profile a few times after a submitted assessment. The path page stays mounted
+ * behind the player, so without this it keeps showing the old skills when the learner goes back.
+ */
+export function useRefreshSkillsAfterAssessment(): () => void {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    SKILL_REFRESH_DELAYS_MS.forEach((delay) =>
+      setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['skillProfile'] }), delay)
+    );
+  }, [queryClient]);
+}

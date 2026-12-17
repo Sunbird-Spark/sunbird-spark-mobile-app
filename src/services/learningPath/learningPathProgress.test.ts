@@ -9,7 +9,9 @@ import {
   getAssessmentScore,
   getCourseContentStatus,
   getResumeTarget,
+  isAwaitingNextCourse,
   isCertificateUnlocked,
+  isCourseLocked,
   isLeafComplete,
   isOutcomeUnlocked,
 } from './learningPathProgress';
@@ -18,7 +20,7 @@ import { LP_HIERARCHY_WITH_ASSESSMENTS } from './__fixtures__/lpHierarchyWithAss
 import { LP_HIERARCHY_NO_ASSESSMENTS } from './__fixtures__/lpHierarchyNoAssessments.fixture';
 import type { LPCourseNode, LevelProgressInfo } from '../../types/learningPathTypes';
 import type { ViewerSummaryRecord } from '../../types/viewerServiceTypes';
-import type { LearningPathModel, LevelStatusKey } from '../../types/learningPathTypes';
+import type { LearningPathModel } from '../../types/learningPathTypes';
 
 function record(overrides: Partial<ViewerSummaryRecord>): ViewerSummaryRecord {
   return {
@@ -69,7 +71,7 @@ describe('isLeafComplete', () => {
 describe('computeCourseProgress', () => {
   it('is notStarted with no records', () => {
     const progress = computeCourseProgress(course1, new Map());
-    expect(progress).toEqual({ pct: 0, completed: 0, total: 2, status: 'notStarted', optional: false });
+    expect(progress).toEqual({ pct: 0, completed: 0, total: 2, status: 'notStarted', optional: false, open: false });
   });
 
   it('derives pct from contentStatus when no aggregate percentage is present', () => {
@@ -77,7 +79,7 @@ describe('computeCourseProgress', () => {
       [course1.identifier, record({ contentStatus: { [course1.leafIds[0]]: 2 } })],
     ]);
     const progress = computeCourseProgress(course1, summaryByCollectionId);
-    expect(progress).toEqual({ pct: 50, completed: 1, total: 2, status: 'active', optional: false });
+    expect(progress).toEqual({ pct: 50, completed: 1, total: 2, status: 'active', optional: false, open: true });
   });
 
   it('takes the MAX of aggregatePct and contentStatusPct - stale 0% aggregate never masks a completed leaf', () => {
@@ -151,49 +153,61 @@ describe('computePathProgress', () => {
 });
 
 describe('deriveLevelStatuses', () => {
-  const notStarted: LevelProgressInfo = { pct: 0, completed: 0, total: 1, doneCourses: 0 };
-  const active: LevelProgressInfo = { pct: 40, completed: 0, total: 1, doneCourses: 0 };
-  const completed: LevelProgressInfo = { pct: 100, completed: 1, total: 1, doneCourses: 1 };
+  const model = parseLearningPath(LP_HIERARCHY_NO_ASSESSMENTS);
+  const at = (pct: number) => ({ pct, completed: 0, total: 1, doneCourses: 0 });
 
-  it('Fixed: unlocks level 0 always, subsequent levels only once the previous is 100%', () => {
-    const statuses = deriveLevelStatuses(model, 'Fixed', [active, notStarted], false);
-    expect(statuses).toEqual(['active', 'locked']);
+  it('follows the enrolments: a level with no open course is locked', () => {
+    expect(deriveLevelStatuses(model, [at(50), at(0)], [true, false])).toEqual(['active', 'locked']);
+    expect(deriveLevelStatuses(model, [at(100), at(0)], [true, true])).toEqual(['completed', 'notStarted']);
   });
 
-  it('Fixed: level 2 unlocks once level 1 completes', () => {
-    const statuses = deriveLevelStatuses(model, 'Fixed', [completed, notStarted], false);
-    expect(statuses).toEqual(['completed', 'notStarted']);
+  it('keeps the next level locked until its enrolment arrives, even when the previous one is done', () => {
+    expect(deriveLevelStatuses(model, [at(100), at(0)], [true, false])).toEqual(['completed', 'locked']);
   });
 
-  it('Diagnostic: every level stays locked until the prior assessment is done', () => {
-    const statuses = deriveLevelStatuses(model, 'Diagnostic', [notStarted, notStarted], false);
-    expect(statuses).toEqual(['locked', 'locked']);
+  it('a waiver entry overrides the derived status', () => {
+    const statuses = deriveLevelStatuses(model, [at(0), at(0)], [false, false], {
+      [model.levels[0]!.identifier]: { status: 'waived', note: 'Waived - scored 5/5' },
+    });
+    expect(statuses).toEqual(['waived', 'locked']);
   });
 
-  it('Diagnostic: levels open (independently of each other) once the prior assessment is done', () => {
-    const statuses = deriveLevelStatuses(model, 'Diagnostic', [active, notStarted], true);
-    expect(statuses).toEqual(['active', 'notStarted']);
+  // Regression: an unenrolled visitor with stale or foreign completion data must never see an
+  // openable-looking level.
+  it('locks every level when not enrolled in the path, regardless of progress data', () => {
+    expect(deriveLevelStatuses(model, [at(100), at(50)], [true, true], {}, false)).toEqual(['locked', 'locked']);
+  });
+});
+
+describe('course locking', () => {
+  const model = parseLearningPath(LP_HIERARCHY_WITH_ASSESSMENTS);
+  const first = model.levels[0]!.courses[0]!;
+  const enrolled = (id: string) =>
+    new Map([[id, { collectionId: id, contextId: `lp:${id}`, active: true, status: 0, progress: 0 } as ViewerSummaryRecord]]);
+  const path = (extra: Partial<ViewerSummaryRecord>) =>
+    ({ collectionId: model.identifier, contextId: 'lp', active: true, status: 0, progress: 0, ...extra }) as ViewerSummaryRecord;
+
+  it('locks a course until the learner is enrolled in it', () => {
+    expect(isCourseLocked(model, first.identifier, new Map())).toBe(true);
+    expect(isCourseLocked(model, first.identifier, enrolled(first.identifier))).toBe(false);
   });
 
-  it('a completed level always reports completed regardless of policy', () => {
-    const statuses = deriveLevelStatuses(model, 'Fixed', [completed, completed], false);
-    expect(statuses).toEqual(['completed', 'completed']);
+  it('keeps optional and finished courses open without an enrolment', () => {
+    expect(isCourseLocked(model, first.identifier, new Map(), path({ optionalNodes: [first.identifier] }))).toBe(false);
+    const done = Object.fromEntries(first.leafIds.map((id) => [id, 2]));
+    expect(isCourseLocked(model, first.identifier, new Map(), path({ contentStatus: done }))).toBe(false);
   });
 
-  it('a waiver entry always wins over the derived state', () => {
-    const statuses = deriveLevelStatuses(
-      model,
-      'Fixed',
-      [notStarted, notStarted],
-      false,
-      { [level1.identifier]: { status: 'waived', note: 'credit by exam' } }
-    );
-    expect(statuses[0]).toBe('waived');
+  it('locks the outcome assessment like any other course, but never the prior', () => {
+    expect(isCourseLocked(model, model.outcomeAssessment!.identifier, new Map())).toBe(true);
+    expect(isCourseLocked(model, model.priorAssessment!.identifier, new Map())).toBe(false);
   });
 
-  it('returns locked when a level has no progress entry at all', () => {
-    const statuses = deriveLevelStatuses(model, 'Fixed', [], false);
-    expect(statuses).toEqual(['locked', 'locked']);
+  it('is awaiting the next course only while required courses remain and none is open', () => {
+    expect(isAwaitingNextCourse(model, new Map())).toBe(true);
+    expect(isAwaitingNextCourse(model, enrolled(first.identifier))).toBe(false);
+    const all = [...model.levels.flatMap((l) => l.courses), model.outcomeAssessment!].map((c) => c.identifier);
+    expect(isAwaitingNextCourse(model, new Map(), path({ optionalNodes: all }))).toBe(false);
   });
 });
 
@@ -286,13 +300,16 @@ describe('getAssessmentScore', () => {
 });
 
 describe('getResumeTarget', () => {
+  const enrolledIn = (course: LPCourseNode) =>
+    record({ collectionId: course.identifier, contextId: `ctx1:${course.identifier}` });
+
   it('returns null when the path summary has no contextId (not enrolled)', () => {
     expect(getResumeTarget(model, undefined)).toBeNull();
   });
 
   it('resumes at the path record lastReadContentId when it maps to a known course', () => {
     const pathSummary = record({ contextId: 'ctx1', lastReadContentId: course1.leafIds[0] });
-    const target = getResumeTarget(model, pathSummary, [pathSummary]);
+    const target = getResumeTarget(model, pathSummary, [pathSummary, enrolledIn(course1)]);
     expect(target?.collectionId).toBe(course1.identifier);
     expect(target?.contentId).toBe(course1.leafIds[0]);
   });
@@ -302,8 +319,23 @@ describe('getResumeTarget', () => {
       contextId: 'ctx1',
       contentStatus: { [course1.leafIds[0]]: 2 },
     });
-    const target = getResumeTarget(model, pathSummary, [pathSummary]);
+    const target = getResumeTarget(model, pathSummary, [pathSummary, enrolledIn(course1)]);
     expect(target?.contentId).toBe(course1.leafIds[1]);
+  });
+
+  it('moves on to the next open course when the last-read one is finished', () => {
+    const contentStatus = Object.fromEntries(course1.leafIds.map((id) => [id, 2]));
+    const path = record({ contextId: 'ctx1', contentStatus, lastReadContentId: course1.leafIds[0] });
+    const records = [path, enrolledIn(course1), enrolledIn(course2)];
+    expect(getResumeTarget(model, path, records)?.collectionId).toBe(course2.identifier);
+  });
+
+  it('never resumes into a locked course', () => {
+    const contentStatus = Object.fromEntries(course1.leafIds.map((id) => [id, 2]));
+    const waiting = record({ contextId: 'ctx1', contentStatus });
+    expect(getResumeTarget(model, waiting, [waiting, enrolledIn(course1)])).toBeNull();
+    const lastRead = record({ contextId: 'ctx1', lastReadContentId: course2.leafIds[0] });
+    expect(getResumeTarget(model, lastRead, [lastRead, enrolledIn(course1)])?.collectionId).toBe(course1.identifier);
   });
 
   it('resolves the course fan-out contextId over a blindly-constructed one', () => {
@@ -358,20 +390,20 @@ describe('pathLeavesInOrder', () => {
     ],
   } as unknown as LearningPathModel;
 
-  it('lists every leaf of the open Levels in reading order', () => {
-    expect(pathLeavesInOrder(model, new Map(), undefined, ['active', 'active']).map((l) => l.contentId)).toEqual(['a', 'b', 'c', 'd']);
+  const enrolled = (...ids: string[]) =>
+    new Map(ids.map((id) => [id, { collectionId: id, contentStatus: {} } as unknown as ViewerSummaryRecord]));
+  const waived = { contentStatus: {}, optionalNodes: ['c2'] } as unknown as ViewerSummaryRecord;
+
+  it('lists every leaf in reading order, marking those of a locked course', () => {
+    expect(pathLeavesInOrder(model, enrolled('c1', 'c2'), undefined).map((l) => [l.contentId, l.open])).toEqual([
+      ['a', true], ['b', true], ['c', true], ['d', false],
+    ]);
   });
 
-  it('leaves out locked Levels and courses a prior assessment waived', () => {
-    const waived = { contentStatus: {}, optionalNodes: ['c2'] } as unknown as ViewerSummaryRecord;
-    expect(pathLeavesInOrder(model, new Map(), waived, ['active', 'locked']).map((l) => l.contentId)).toEqual(['a', 'b']);
-  });
-
-  it('keeps waived courses when asked to, but still not locked Levels', () => {
-    const waived = { contentStatus: {}, optionalNodes: ['c2'] } as unknown as ViewerSummaryRecord;
-    const leaves = (statuses: LevelStatusKey[]) =>
-      pathLeavesInOrder(model, new Map(), waived, statuses, { includeOptional: true }).map((l) => l.contentId);
-    expect(leaves(['active', 'active'])).toEqual(['a', 'b', 'c', 'd']);
-    expect(leaves(['active', 'locked'])).toEqual(['a', 'b', 'c']);
+  it('leaves out courses a prior assessment waived, unless asked to keep them', () => {
+    expect(pathLeavesInOrder(model, enrolled('c1'), waived).map((l) => l.contentId)).toEqual(['a', 'b', 'd']);
+    expect(
+      pathLeavesInOrder(model, enrolled('c1'), waived, { includeOptional: true }).map((l) => [l.contentId, l.open])
+    ).toEqual([['a', true], ['b', true], ['c', true], ['d', false]]);
   });
 });

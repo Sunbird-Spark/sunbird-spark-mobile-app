@@ -55,16 +55,3 @@
   font-size: 0.875rem;
   text-align: center;
 }
-
-.lp-assessment-skip-link {
-  display: block;
-  width: 100%;
-  text-align: center;
-  background: none;
-  border: none;
-  color: var(--ion-color-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  padding: 0.5rem;
-  margin-bottom: 0.5rem;
-}

@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLearningPath } from './useLearningPath';
 import { LP_HIERARCHY_NO_ASSESSMENTS } from '../services/learningPath/__fixtures__/lpHierarchyNoAssessments.fixture';
 
-const { mockUseAuth, mockUseCollection, mockUseViewerSummary, mockUseLearningPathEnrollment, mockUseLevelWaivers } =
+const { mockUseAuth, mockUseCollection, mockUseViewerSummary, mockUseLearningPathEnrollment, mockUseLevelWaivers, mockUseRefreshWhileUnlocking } =
   vi.hoisted(() => ({
     mockUseAuth: vi.fn(),
     mockUseCollection: vi.fn(),
     mockUseViewerSummary: vi.fn(),
     mockUseLearningPathEnrollment: vi.fn(),
     mockUseLevelWaivers: vi.fn(),
+    mockUseRefreshWhileUnlocking: vi.fn(),
   }));
 
 vi.mock('./useSkillFields', () => ({
@@ -21,6 +22,7 @@ vi.mock('./useSkillProfile', () => ({
 vi.mock('../contexts/AuthContext', () => ({ useAuth: mockUseAuth }));
 vi.mock('./useCollection', () => ({ useCollection: mockUseCollection }));
 vi.mock('./useViewerSummary', () => ({ useViewerSummary: mockUseViewerSummary }));
+vi.mock('./useRefreshWhileUnlocking', () => ({ useRefreshWhileUnlocking: mockUseRefreshWhileUnlocking }));
 vi.mock('./useLearningPathEnrollment', () => ({ useLearningPathEnrollment: mockUseLearningPathEnrollment }));
 vi.mock('./useLevelWaivers', () => ({ useLevelWaivers: mockUseLevelWaivers }));
 
@@ -67,7 +69,11 @@ describe('useLearningPath', () => {
       contextId: 'ctx1',
       completionPercentage: 50,
     });
-    mockUseViewerSummary.mockReturnValue({ data: [pathSummary], isLoading: false });
+    const firstCourse = record({
+      collectionId: 'do_2146316303263006721126',
+      contextId: 'ctx1:do_2146316303263006721126',
+    });
+    mockUseViewerSummary.mockReturnValue({ data: [pathSummary, firstCourse], isLoading: false });
 
     const { result } = renderHook(() => useLearningPath('do_2146317230884208641312', 'ctx1'));
 
@@ -75,11 +81,25 @@ describe('useLearningPath', () => {
     expect(result.current.policy).toBe('Fixed');
     expect(result.current.progress.pct).toBe(50);
     expect(result.current.levelStatuses).toHaveLength(2);
-    // Fixed policy: level 0 unlocked, level 1 locked (level 0 not yet 100%)
+    // Enrolled in level 1's course only, so level 2 is still locked
     expect(result.current.levelStatuses[0]).not.toBe('locked');
     expect(result.current.levelStatuses[1]).toBe('locked');
+    expect(mockUseRefreshWhileUnlocking).toHaveBeenLastCalledWith(false);
     expect(result.current.isTrackable).toBe(true);
     expect(result.current.isCreatorViewingOwnPath).toBe(false);
+  });
+
+  it('keeps refreshing while the next course enrolment has not arrived', () => {
+    mockUseCollection.mockReturnValue({
+      data: { hierarchyRoot: LP_HIERARCHY_NO_ASSESSMENTS },
+      isLoading: false,
+      isError: false,
+    });
+    mockUseViewerSummary.mockReturnValue({ data: [], isLoading: false });
+
+    const { result } = renderHook(() => useLearningPath('do_2146317230884208641312', 'ctx1'));
+    expect(result.current.levelStatuses).toEqual(['locked', 'locked']);
+    expect(mockUseRefreshWhileUnlocking).toHaveBeenLastCalledWith(true);
   });
 
   it('locks every level for an unenrolled learner, regardless of policy', () => {

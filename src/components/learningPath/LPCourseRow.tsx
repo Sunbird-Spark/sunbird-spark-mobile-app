@@ -12,8 +12,8 @@ interface LPCourseRowProps {
   pct: number;
   /**
    * Defaults to `false`. When `true` (the course was waived by a prior
-   * assessment — see `computeCourseProgress`'s `optional` flag), an "Optional"
-   * badge is shown beside the question-set-only badge. The row stays fully
+   * assessment — see `computeCourseProgress`'s `optional` flag), "Optional"
+   * is shown on the progress line under the name. The row stays fully
    * visible and openable either way — only progress denominators exclude it.
    */
   isOptional?: boolean;
@@ -25,6 +25,8 @@ interface LPCourseRowProps {
    * percentage (under way) or a lock, followed by a chevron when the row opens.
    */
   compact?: boolean;
+  /** Compact row only: a Start/Resume pill in place of the chevron, on the course the learner is at. */
+  actionLabel?: string;
   t: LPTFunction;
 }
 
@@ -65,8 +67,9 @@ const CompactProgress: React.FC<{
   done: boolean;
   lockedLabel?: string;
   canOpen: boolean;
+  actionLabel?: string;
   t: LPTFunction;
-}> = ({ disabled, done, lockedLabel, canOpen, t }) => {
+}> = ({ disabled, done, lockedLabel, canOpen, actionLabel, t }) => {
   let marker: React.ReactNode = null;
   if (disabled) {
     marker = lockedLabel ? <span className="lp-course-row-locked-label">{lockedLabel}</span> : <LockIcon />;
@@ -80,7 +83,7 @@ const CompactProgress: React.FC<{
   return (
     <div className="lp-course-row-progress">
       {marker}
-      {!disabled && canOpen && <Chevron />}
+      {!disabled && canOpen && (actionLabel ? <span className="lp-row-action">{actionLabel}</span> : <Chevron />)}
     </div>
   );
 };
@@ -103,10 +106,6 @@ const FullProgress: React.FC<{
   </div>
 );
 
-function metaText(completed: number, total: number, pct: number): string {
-  return total > 0 ? `${completed}/${total} · ${pct}%` : `${pct}%`;
-}
-
 export const LPCourseRow: React.FC<LPCourseRowProps> = ({
   course,
   status,
@@ -117,12 +116,14 @@ export const LPCourseRow: React.FC<LPCourseRowProps> = ({
   onClick,
   lockedLabel,
   compact = false,
+  actionLabel,
   t,
 }) => {
   const resolvedTotal = total ?? (course.leafIds.length || course.leafNodesCount || 0);
   const resolvedCompleted = completed ?? Math.round((pct / 100) * resolvedTotal);
   const disabled = status === 'locked';
   const done = DONE.has(status);
+  const showProgress = resolvedTotal > 0 && !(compact && done);
   const open = disabled ? undefined : onClick;
   const className = `lp-course-row${compact ? ' lp-course-row--compact' : ''}${disabled ? ' lp-course-row--locked' : ''}`;
   const content = (
@@ -133,14 +134,17 @@ export const LPCourseRow: React.FC<LPCourseRowProps> = ({
           {course.isAssessmentCourse && (
             <span className="lp-course-row-badge">{t('learningPath.questionSetOnly')}</span>
           )}
-          {isOptional && <span className="lp-course-row-badge">{t('learningPath.optional')}</span>}
         </div>
-        {!(compact && done) && (
-          <span className="lp-course-row-meta">{metaText(resolvedCompleted, resolvedTotal, pct)}</span>
+        {(showProgress || isOptional) && (
+          <div className="lp-course-row-meta">
+            {showProgress && <span>{t('learningPath.lessonCount', { completed: resolvedCompleted, total: resolvedTotal })}</span>}
+            {showProgress && isOptional && <span aria-hidden="true"> · </span>}
+            {isOptional && <span>{t('learningPath.optional')}</span>}
+          </div>
         )}
       </div>
       {compact ? (
-        <CompactProgress disabled={disabled} done={done} lockedLabel={lockedLabel} canOpen={Boolean(onClick)} t={t} />
+        <CompactProgress disabled={disabled} done={done} lockedLabel={lockedLabel} canOpen={Boolean(onClick)} actionLabel={actionLabel} t={t} />
       ) : (
         <FullProgress disabled={disabled} status={status} ctaKey={CTA_KEY[status]} lockedLabel={lockedLabel} t={t} />
       )}

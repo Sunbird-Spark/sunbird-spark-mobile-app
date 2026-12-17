@@ -25,6 +25,8 @@ vi.mock('./useViewerSummary', () => ({
   useOptimisticViewerSummaryPatch: () => mockPatchSummary,
   useMergeViewerSummaryRecord: () => mockMergeSummaryRecord,
 }));
+const { mockRefreshSkills } = vi.hoisted(() => ({ mockRefreshSkills: vi.fn() }));
+vi.mock('./useSkillProfile', () => ({ useRefreshSkillsAfterAssessment: () => mockRefreshSkills }));
 vi.mock('./useAssessmentScores', () => ({
   useRecordAssessmentScore: () => mockRecordAssessmentScore,
 }));
@@ -154,6 +156,48 @@ describe('useContentView', () => {
     result.current({ eid: 'START', ets: 1000 });
     result.current({ eid: 'ASSESS', data: { edata: { score: 1 } } } as never);
     expect(mockViewerService.viewUpdate).not.toHaveBeenCalled();
+    expect(mockViewerService.viewAssess).not.toHaveBeenCalled();
+  });
+
+  it('does not mark a submitted question set incomplete when its END event follows', async () => {
+    const { result } = renderHook(() =>
+      useContentView({ ...BASE_PARAMS, mimeType: 'application/vnd.sunbird.questionset' })
+    );
+    result.current({ eid: 'QUML_SUMMARY', edata: { score: 8, endpageseen: true } } as never);
+    result.current({ eid: 'END', edata: { summary: [{ progress: 50 }] } } as never);
+
+    await waitFor(() => expect(mockViewerService.viewEnd).toHaveBeenCalled());
+    expect(mockPatchSummary).toHaveBeenCalledTimes(1);
+    expect(mockPatchSummary).toHaveBeenCalledWith('course1', 'content1', 2, expect.anything());
+  });
+
+  // The exact events question player 0.1.19 fires on Submit: END first, then the wrapped summary.
+  it('submits the score the question player reports in edata.extra', async () => {
+    const { result } = renderHook(() =>
+      useContentView({ ...BASE_PARAMS, mimeType: 'application/vnd.sunbird.questionset' })
+    );
+    result.current({ eid: 'END', edata: { summary: [{ progress: 100 }, { endpageseen: true }, { score: 20 }], duration: 27 } } as never);
+    result.current({
+      type: 'QUML_SUMMARY',
+      data: {
+        eid: 'QUML_SUMMARY',
+        edata: { starttime: 1000, extra: [{ id: 'score', value: '20' }, { id: 'endpageseen', value: 'true' }] },
+      },
+    } as never);
+
+    await waitFor(() => expect(mockViewerService.viewAssess).toHaveBeenCalledTimes(1));
+    expect(mockViewerService.viewAssess).toHaveBeenCalledWith(expect.objectContaining({ score: 20 }));
+    await waitFor(() => expect(mockRefreshSkills).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not submit a summary sent before the end page', () => {
+    const { result } = renderHook(() =>
+      useContentView({ ...BASE_PARAMS, mimeType: 'application/vnd.sunbird.questionset' })
+    );
+    result.current({
+      eid: 'QUML_SUMMARY',
+      edata: { extra: [{ id: 'score', value: '0' }, { id: 'endpageseen', value: 'false' }] },
+    } as never);
     expect(mockViewerService.viewAssess).not.toHaveBeenCalled();
   });
 });
