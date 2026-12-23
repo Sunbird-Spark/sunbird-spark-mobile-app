@@ -366,7 +366,8 @@ describe('HomePage', () => {
       expect(screen.getByTestId('learning-stats-grid')).toBeInTheDocument();
     });
 
-    it('does not count status=0 courses as in-progress even with completionPercentage < 100', () => {
+    // As on the portal (`tallyLearning`): progress counts, even when lern's status lags at 0.
+    it('counts a status=0 course with progress as in progress, but not one with none', () => {
       mockAuthContext.isAuthenticated = true;
       mockAuthContext.userId = 'user-1';
       mockEnrollmentData = {
@@ -384,12 +385,10 @@ describe('HomePage', () => {
         refetch: vi.fn(),
       };
       renderHomePage();
-      // Only 1 course with status=1 should be counted as in-progress
-      // status=0 courses should not be counted even if completionPercentage < 100
+      // c2 (50%) and c3 are in progress; c1 has not started. Two in progress, so the list shows.
       expect(screen.getByTestId('learning-stats-grid')).toBeInTheDocument();
       expect(screen.getByTestId('continue-learning-card')).toBeInTheDocument();
-      // With 1 in-progress course, InProgressContents should not render
-      expect(screen.queryByTestId('in-progress-contents')).not.toBeInTheDocument();
+      expect(screen.getByTestId('in-progress-contents')).toBeInTheDocument();
     });
 
     it('counts only status=2 courses as completed', () => {

@@ -51,6 +51,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../hooks/useUser', () => ({ useUser: vi.fn() }));
 vi.mock('../hooks/useUserEnrollment', () => ({ useUserEnrollmentList: vi.fn() }));
 vi.mock('../hooks/useUserCertificates', () => ({ useUserCertificates: vi.fn() }));
+vi.mock('../hooks/useViewerSummary', () => ({ useViewerSummary: () => ({ data: [] }) }));
 vi.mock('../hooks/useSystemSetting', () => ({ useSystemSetting: vi.fn() }));
 vi.mock('../utils/returnTo', () => ({ clearReturnTo: vi.fn() }));
 vi.mock('../services/network/networkService', () => ({

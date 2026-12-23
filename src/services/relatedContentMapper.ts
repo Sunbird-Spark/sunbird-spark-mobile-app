@@ -1,7 +1,14 @@
 import type { ContentSearchItem, RelatedContentItem } from '../types/contentTypes';
+import { isLearningPathCategory } from '../utils/isLearningPath';
 
 const RELATED_CONTENT_LIMIT = 3;
 const COLLECTION_MIME = 'application/vnd.ekstep.content-collection';
+
+function cardTypeOf(item: ContentSearchItem): RelatedContentItem['cardType'] {
+  if (isLearningPathCategory(item.primaryCategory)) return 'learningPath';
+  if ((item.mimeType ?? '').toLowerCase() === COLLECTION_MIME) return 'collection';
+  return 'resource';
+}
 
 function isRootLevel(item: ContentSearchItem): boolean {
   const visibility = (item.visibility ?? '').toLowerCase();
@@ -32,7 +39,7 @@ export function mapSearchContentToRelatedContentItems(
     posterImage: item.posterImage ?? item.appIcon ?? item.thumbnail ?? '',
     mimeType: item.mimeType,
     primaryCategory: item.primaryCategory,
-    cardType: (item.mimeType ?? '').toLowerCase() === COLLECTION_MIME ? 'collection' : 'resource',
+    cardType: cardTypeOf(item),
     leafNodesCount: item.leafNodesCount,
     creator: item.creator ?? item.createdBy ?? 'Unknown',
   }));

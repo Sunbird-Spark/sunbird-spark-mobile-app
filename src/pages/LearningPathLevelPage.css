@@ -1,0 +1,102 @@
+@import './LearningPathPage.css';
+
+.lp-level-header-section {
+  background: var(--color-white);
+  padding: 1.5rem 1rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.lp-level-header-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lp-level-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+  margin: 0;
+}
+
+.lp-level-description {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-757575, #757575);
+}
+
+.lp-level-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  background: var(--color-white);
+  margin: 0 0 0.5rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+
+.lp-level-courses {
+  background: var(--color-white);
+  margin: 0 0 0.5rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.lp-level-skills-card {
+  background: var(--color-white);
+  margin: 0 0 0.5rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+
+.lp-level-skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lp-level-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--color-e6e6e6, #e6e6e6);
+}
+
+.lp-level-skill-row:first-child {
+  border-top: none;
+}
+
+.lp-level-skill-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--ion-color-dark, #222222);
+}
+
+.lp-level-skill-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-e0e0e0, #e0e0e0);
+}
+
+.lp-level-skill-dot--held {
+  background: var(--ion-color-success);
+}
+
+.lp-level-skill-state {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.lp-level-skill-state--held {
+  font-weight: 600;
+  color: #3f5730;
+}

@@ -1,0 +1,833 @@
+@import './LearningPathPage.css';
+
+.ms-page {
+  --background: var(--color-f4f4f4, #f4f4f4);
+}
+
+.ms-page ion-content {
+  --background: var(--color-f4f4f4, #f4f4f4);
+}
+
+/* ── Layout ──
+ * One gutter for the whole page: every section is a white card inset 0.75rem from the screen edge,
+ * with 1rem inside it. Headings, subtitles and cards all start on that same inner edge. */
+.ms-header-title {
+  margin: 0 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-intro {
+  margin: 0.875rem 0.75rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-646464, #646464);
+}
+
+.ms-section {
+  margin: 0 0.75rem 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  background: var(--color-white);
+}
+
+.ms-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.ms-section-head-text {
+  min-width: 0;
+}
+
+.ms-section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-section-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-757575, #757575);
+}
+
+.ms-section-link {
+  flex-shrink: 0;
+  padding: 0.125rem 0;
+  background: none;
+  border: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+}
+
+/* ── Hero ── */
+.ms-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--color-white);
+  margin: 0 0.75rem 0.75rem;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+}
+
+.ms-hero-ring-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.ms-hero-count {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-hero-of {
+  font-size: 0.6875rem;
+  color: var(--color-757575, #757575);
+  text-align: center;
+  max-width: 4.5rem;
+}
+
+.ms-hero-message {
+  margin: 0;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--color-757575, #757575);
+}
+
+.ms-hero-message--done {
+  font-weight: 600;
+  color: #3f5730;
+  max-width: 16rem;
+}
+
+.ms-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.ms-hero-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  text-align: center;
+}
+
+.ms-hero-stat-value {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-hero-stat-value--gained {
+  color: #3f5730;
+}
+
+.ms-hero-stat-value--pending {
+  color: var(--color-757575, #757575);
+}
+
+.ms-hero-stat-label {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--color-757575, #757575);
+}
+
+.ms-hero-analyzed {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+/* ── Profile error banner ── */
+.ms-profile-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0.75rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-d4874e, #d4874e);
+  background: var(--color-fdf8f0, #fdf8f0);
+}
+
+.ms-profile-error-text {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-profile-error-retry {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+}
+
+/* ── Suggestions ── */
+.ms-suggestions-section {
+  margin: 0 0.75rem 0.75rem;
+  padding: 1rem 0 1rem 1rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  background: var(--color-white);
+}
+
+.ms-suggestions-section .ms-section-head {
+  padding-right: 1rem;
+}
+
+.ms-suggestions-scroll {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 0 1rem 0.125rem 0;
+}
+
+.ms-suggestions-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.ms-suggestion-card {
+  flex: 0 0 auto;
+  width: 82%;
+  max-width: 17rem;
+  scroll-snap-align: start;
+  padding: 0.875rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 0.75rem;
+  background: var(--color-fdf8f0, #fdf8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: start;
+}
+
+.ms-suggestion-card-source {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ion-color-primary);
+}
+
+.ms-suggestion-card-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-suggestion-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.ms-suggestion-card-more {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+  align-self: center;
+}
+
+.ms-suggestion-card-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ms-suggestion-card-skills {
+  font-size: 0.75rem;
+  color: var(--ion-color-primary);
+}
+
+.ms-suggestion-card-progress {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+/* ── Insights ── */
+.ms-insights {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0.75rem 0.75rem;
+}
+
+.ms-insight-card {
+  background: var(--color-white);
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.ms-insight-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-757575, #757575);
+}
+
+.ms-insight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ms-insight-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  background: none;
+  border: none;
+  text-align: start;
+}
+
+.ms-insight-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ion-color-dark, #222222);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+.ms-insight-meta {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-insight-badge {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-f4f4f4, #f4f4f4);
+  color: var(--ion-color-primary);
+}
+
+/* ── Controls ── */
+.ms-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0 0.75rem 0.75rem;
+  padding: 0.75rem 1rem 0.875rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  background: var(--color-white);
+}
+
+.ms-searchbar {
+  padding: 0;
+  min-height: 0;
+}
+
+/* Ionic's own searchbar rules match with equal specificity and load later, so a single class lost:
+ * the field rendered white with Ionic's shadow. Scoped under `.ms-controls` to win. */
+.ms-controls .ms-searchbar {
+  --border-radius: 0.625rem;
+  --box-shadow: none;
+  --background: var(--color-f4f4f4, #f4f4f4);
+}
+
+.ms-controls .ms-searchbar .searchbar-input-container,
+.ms-controls .ms-searchbar .searchbar-input {
+  box-shadow: none !important;
+}
+
+/* Icon and text start on the same left edge as the chips below, not Ionic's deep md inset. */
+.ms-controls .ms-searchbar .searchbar-search-icon {
+  inset-inline-start: 0.75rem !important;
+  width: 1.125rem;
+}
+
+.ms-controls .ms-searchbar .searchbar-input {
+  height: 2.5rem;
+  padding-inline-start: 2.375rem !important;
+  font-size: 0.875rem;
+}
+
+.ms-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Status chips keep their full width; the group dropdown takes whatever is left. */
+.ms-chip-row {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ms-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ms-filter-chip {
+  flex-shrink: 0;
+  margin: 0;
+  height: 2rem;
+  font-size: 0.8125rem;
+  --background: transparent;
+  border: 1px solid var(--color-e0e0e0, #e0e0e0);
+}
+
+.ms-filter-chip--active {
+  --background: var(--ion-color-primary);
+  --color: var(--ion-color-primary-contrast, #ffffff);
+  border-color: var(--ion-color-primary);
+}
+
+/* The group narrow: one compact dropdown pill instead of a second chip row. */
+.ms-group-select {
+  /* A native select is as wide as its longest option, which pushed it onto a second line. Taking
+   * only the space left after the chips keeps all four on one row; a long group name truncates. */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 11rem;
+  height: 2rem;
+  padding: 0 1.75rem 0 0.75rem;
+  border: 1px solid var(--color-e0e0e0, #e0e0e0);
+  border-radius: 999px;
+  background: var(--color-white)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23757575' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.625rem center / 0.875rem;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--ion-color-dark, #222222);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ms-group-select--active {
+  border-color: var(--ion-color-primary);
+  color: var(--ion-color-primary);
+  font-weight: 600;
+}
+
+.ms-group-select:focus-visible,
+.ms-roles-add:focus-visible {
+  outline: 2px solid rgba(var(--ion-color-primary-rgb), 0.35);
+  outline-offset: 1px;
+}
+
+.ms-result-label {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+/* ── Skill cards ── */
+.ms-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0.75rem 0.75rem;
+}
+
+.ms-skill-card {
+  background: var(--color-white);
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+}
+
+.ms-skill-card--gained {
+  border-color: rgba(var(--ion-color-success-rgb), 0.45);
+}
+
+.ms-skill-card--pending {
+  border-style: dashed;
+  border-color: var(--color-e0e0e0, #e0e0e0);
+}
+
+.ms-skill-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  background: none;
+  border: none;
+  text-align: start;
+}
+
+.ms-skill-card-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  background: var(--color-e6e6e6, #e6e6e6);
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-icon--gained {
+  background: var(--ion-color-success);
+  color: var(--color-white, #ffffff);
+}
+
+.ms-skill-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.ms-skill-card-group {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+}
+
+.ms-skill-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-status--gained {
+  font-weight: 600;
+  color: #3f5730;
+}
+
+.ms-skill-card-status--pending {
+  font-weight: 500;
+}
+
+.ms-skill-card-dot {
+  color: var(--color-999999, #999999);
+}
+
+.ms-skill-card-chevron {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  color: var(--color-757575, #757575);
+  transition: transform 0.2s ease;
+}
+
+.ms-skill-card-chevron--open {
+  transform: rotate(180deg);
+}
+
+.ms-skill-card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.875rem;
+  border-top: 1px solid var(--color-e6e6e6, #e6e6e6);
+}
+
+.ms-skill-card-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.ms-skill-card-section-title {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-muted {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.ms-evidence-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.ms-evidence-item + .ms-evidence-item {
+  padding-top: 0.625rem;
+  border-top: 1px dashed var(--color-e6e6e6, #e6e6e6);
+}
+
+.ms-evidence-meta {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-757575, #757575);
+}
+
+.ms-evidence-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-dark, #222222);
+  overflow-wrap: anywhere;
+}
+
+.ms-evidence-path {
+  font-size: 0.8125rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-skill-card-path-link {
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+  color: var(--ion-color-primary);
+}
+
+/* ── Skeletons / empty ── */
+.ms-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.ms-skeleton-line {
+  height: 0.625rem;
+  border-radius: 0.25rem;
+  background: var(--color-e6e6e6, #e6e6e6);
+  animation: ms-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.ms-skeleton-line--short {
+  width: 30%;
+}
+
+.ms-skeleton-line--mid {
+  width: 50%;
+}
+
+.ms-skeleton-line--long {
+  width: 75%;
+}
+
+@keyframes ms-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.ms-empty-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  margin: 0 0.75rem 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  background: var(--color-white);
+  text-align: center;
+}
+
+.ms-empty-result p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-load-more {
+  display: block;
+  margin: 0.5rem auto 1rem;
+  padding: 0.5rem 1rem;
+  background: none;
+  border: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+}
+
+/* ── By path ── */
+.ms-path-accordion-group {
+  background: var(--color-white);
+  margin: 0 0.75rem 0.75rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.ms-path-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--color-f4f4f4, #f4f4f4);
+}
+
+.ms-path-accordion-header {
+  --background: transparent;
+}
+
+.ms-path-accordion-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ms-path-accordion-name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ion-color-dark, #222222);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-path-accordion-status {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-f4f4f4, #f4f4f4);
+  color: var(--color-555555, #555555);
+}
+
+.ms-path-accordion-status--completed {
+  background: rgba(var(--ion-color-success-rgb), 0.15);
+  color: #3f5730;
+}
+
+.ms-path-accordion-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.ms-path-accordion-track {
+  flex: 0 0 5rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--color-e6e6e6, #e6e6e6);
+  overflow: hidden;
+}
+
+.ms-path-accordion-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+}
+
+.ms-path-accordion-count {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-path-accordion-body {
+  padding: 0 1rem 1rem;
+}
+
+.ms-path-accordion-empty {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-757575, #757575);
+}
+
+.ms-path-accordion-section {
+  margin-bottom: 0.75rem;
+}
+
+.ms-path-accordion-section-title {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-757575, #757575);
+}
+
+.ms-path-accordion-section-title--gained {
+  color: #3f5730;
+}
+
+.ms-path-accordion-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.ms-path-accordion-view-btn {
+  border: 1px solid var(--ion-color-primary);
+  color: var(--ion-color-primary);
+  background: none;
+  border-radius: 999px;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

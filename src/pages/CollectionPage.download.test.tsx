@@ -65,7 +65,12 @@ let accordionProps: any = null;
 vi.mock('../components/collection/CollectionAccordion', () => ({
   default: (props: any) => {
     accordionProps = props;
-    return <div data-testid="collection-accordion" data-view-state={props.viewState} />;
+    return (
+      <div data-testid="collection-accordion" data-view-state={props.viewState}>
+        {props.headerAction}
+        {(props.children ?? []).length === 0 && props.emptyMessage}
+      </div>
+    );
   },
 }));
 vi.mock('../components/collection/CollectionContentPlayer', () => ({
@@ -397,11 +402,14 @@ describe('CollectionPage — download controls', () => {
 
   // ── View downloaded only ──
 
-  it('shows an empty-state when the downloaded-only filter matches nothing', () => {
+  it('shows an empty-state when the downloaded-only filter matches nothing, keeping the filter to switch it off', () => {
     render(<CollectionPage />);
     fireEvent.click(screen.getByTestId('ion-toggle'));
     expect(screen.getByText('No Downloaded contents found')).toBeInTheDocument();
-    expect(screen.queryByTestId('collection-accordion')).not.toBeInTheDocument();
+    expect(accordionProps.children).toHaveLength(0);
+    // The filter must stay reachable, or the learner is stuck looking at an empty list.
+    fireEvent.click(screen.getByTestId('ion-toggle'));
+    expect(screen.queryByText('No Downloaded contents found')).not.toBeInTheDocument();
   });
 
   it('passes only downloaded branches to the accordion when the filter is on', () => {

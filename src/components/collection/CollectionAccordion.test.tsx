@@ -430,7 +430,7 @@ describe('CollectionAccordion', () => {
       expect(container.querySelector('svg[aria-label="inProgress"]')).toBeInTheDocument();
     });
 
-    it('not-started status icon has aria-label for notStarted key', () => {
+    it('shows no status icon for a lesson not started yet (negative)', () => {
       const enrollmentData = {
         contentStatusMap: {},
         contentAttemptInfoMap: {},
@@ -445,7 +445,78 @@ describe('CollectionAccordion', () => {
           enrollmentData={enrollmentData}
         />
       );
-      expect(container.querySelector('svg[aria-label="notStarted"]')).toBeInTheDocument();
+      expect(container.querySelector('svg[aria-label="notStarted"]')).not.toBeInTheDocument();
+      expect(container.querySelector('svg[aria-label="inProgress"]')).not.toBeInTheDocument();
+      // ...but its slot is still there, so its title lines up with lessons that have a tick.
+      expect(screen.getByTestId('curriculum-status-slot')).toBeEmptyDOMElement();
+    });
+  });
+
+  describe('locked and openable lessons', () => {
+    it('shows a lock, not a greyed-out item, before the learner joins (negative: no dimming)', () => {
+      render(<CollectionAccordion children={mockChildren} collectionId="do_1" isCourse viewState="unenrolled" t={mockT} />);
+      const item = screen.getByRole('button', { name: 'Introduction' });
+      expect(item).not.toHaveStyle({ opacity: '0.6' });
+      expect(item.getAttribute('style') ?? '').not.toContain('opacity');
+      expect(screen.getAllByTestId('curriculum-item-lock').length).toBeGreaterThan(0);
+      expect(screen.queryByTestId('curriculum-item-open')).not.toBeInTheDocument();
+    });
+
+    it('shows a lock for signed-out learners too', () => {
+      render(<CollectionAccordion children={mockChildren} collectionId="do_1" isCourse viewState="anonymous" t={mockT} />);
+      expect(screen.getAllByTestId('curriculum-item-lock').length).toBeGreaterThan(0);
+    });
+
+    it('marks each lesson as openable once enrolled', () => {
+      render(<CollectionAccordion children={mockChildren} collectionId="do_1" isCourse viewState="enrolled" t={mockT} />);
+      expect(screen.getAllByTestId('curriculum-item-open').length).toBeGreaterThan(0);
+      expect(screen.queryByTestId('curriculum-item-lock')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('heading row and empty state', () => {
+    it('puts the header action beside the curriculum heading', () => {
+      render(
+        <CollectionAccordion
+          children={mockChildren}
+          collectionId="do_1"
+          isCourse
+          viewState="enrolled"
+          t={mockT}
+          headerAction={<span data-testid="offline-filter" />}
+        />
+      );
+      expect(screen.getByText('Course Curriculum').parentElement).toContainElement(screen.getByTestId('offline-filter'));
+    });
+
+    it('shows the empty message, and keeps the header action, when there are no units', () => {
+      render(
+        <CollectionAccordion
+          children={[]}
+          collectionId="do_1"
+          isCourse
+          viewState="enrolled"
+          t={mockT}
+          headerAction={<span data-testid="offline-filter" />}
+          emptyMessage={<p>Nothing downloaded</p>}
+        />
+      );
+      expect(screen.getByText('Nothing downloaded')).toBeInTheDocument();
+      expect(screen.getByTestId('offline-filter')).toBeInTheDocument();
+    });
+
+    it('does not show the empty message while there are units (negative)', () => {
+      render(
+        <CollectionAccordion
+          children={mockChildren}
+          collectionId="do_1"
+          isCourse
+          viewState="enrolled"
+          t={mockT}
+          emptyMessage={<p>Nothing downloaded</p>}
+        />
+      );
+      expect(screen.queryByText('Nothing downloaded')).not.toBeInTheDocument();
     });
   });
 });

@@ -50,6 +50,8 @@ export interface CollectionEnrollmentState {
 
   // Certificate
   hasCertificate: boolean;
+  /** True once the enrolled batch has been read, so hasCertificate can be trusted. */
+  certInfoReady: boolean;
   certPreviewUrl: string | undefined;
 
   // Loading/Error states
@@ -239,6 +241,7 @@ export function useCollectionEnrollment(
     leafContentIds,
     nextContentId,
     hasCertificate,
+    certInfoReady: isEnrolled && !!batchReadQuery.data?.data?.response,
     certPreviewUrl,
     batchListLoading: batchListQuery.isLoading,
     batchListError: batchListQuery.error?.message,

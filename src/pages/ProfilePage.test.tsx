@@ -46,6 +46,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../hooks/useUser', () => ({ useUser: vi.fn() }));
 vi.mock('../hooks/useUserEnrollment', () => ({ useUserEnrollmentList: vi.fn() }));
 vi.mock('../hooks/useUserCertificates', () => ({ useUserCertificates: vi.fn() }));
+vi.mock('../hooks/useViewerSummary', () => ({ useViewerSummary: () => ({ data: [] }) }));
 vi.mock('../components/home/learning-started/LearningStatsGrid', () => ({
   LearningStatsGrid: ({ totalCourses, coursesInProgress, coursesCompleted, certificationsEarned }: any) => (
     <div data-testid="learning-stats-grid">

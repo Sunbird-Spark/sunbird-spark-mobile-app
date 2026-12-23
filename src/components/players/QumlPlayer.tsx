@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { qumlPlayerService, QumlPlayerService } from '../../services/players/quml';
+import { applyStartScreenStyles } from '../../services/players/quml/startScreenStyles';
 import type { QumlPlayerEvent, QumlPlayerContextProps, QumlPlayerMetadata } from '../../services/players/quml/types';
 
 interface QumlPlayerProps {
@@ -67,6 +68,7 @@ const QumlPlayer: React.FC<QumlPlayerProps> = ({
 
         if (containerRef.current) {
           containerRef.current.appendChild(playerElement);
+          applyStartScreenStyles(playerElement);
           playerElementRef.current = playerElement;
         }
       } catch (error) {

@@ -1,0 +1,176 @@
+/* ── Role history bottom sheet ──────────────────────────────────────────────
+   Sized like BatchSelectSheet (see its CSS for why): `--height: auto` with a
+   single `1` breakpoint, so the sheet is as tall as its content, and a
+   scrollable body as the safety valve for a long history.
+   ------------------------------------------------------------------------- */
+.rh-sheet {
+  --border-radius: 1.875rem 1.875rem 0 0;
+  --height: auto;
+  --max-height: 85vh;
+  align-items: flex-end;
+}
+
+.rh-sheet::part(handle) {
+  display: none;
+}
+
+.rh-sheet::part(content) {
+  border-radius: 1.875rem 1.875rem 0 0;
+  max-height: 85vh;
+}
+
+.rh-inner {
+  background-color: var(--color-white);
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+}
+
+.rh-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem 0.75rem;
+}
+
+.rh-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-222222, #222);
+}
+
+.rh-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-757575, #757575);
+}
+
+.rh-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-757575, #757575);
+  padding: 0;
+}
+
+.rh-body {
+  overflow-y: auto;
+  padding: 0.25rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+.rh-spinner {
+  display: flex;
+  justify-content: center;
+  padding: 1.5rem 0;
+}
+
+.rh-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rh-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-757575, #757575);
+}
+
+/* One role per row; the vertical line runs down from each dot to the next. */
+.rh-tenures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rh-tenure {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
+}
+
+.rh-tenure:last-child {
+  padding-bottom: 0;
+}
+
+.rh-tenure:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 0.3125rem;
+  top: 1.125rem;
+  bottom: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--color-d0d0d0, #d0d0d0);
+}
+
+.rh-dot {
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-757575, #757575);
+  background: var(--color-white);
+}
+
+.rh-tenure--current .rh-dot {
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
+}
+
+.rh-tenure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.rh-tenure-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rh-role {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-222222, #222);
+}
+
+.rh-badge {
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  background: rgba(var(--ion-color-primary-rgb), 0.1);
+  color: var(--ion-color-primary);
+}
+
+.rh-meta {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+/* "Since <date> · View role history →" at the foot of the assigned role card. */
+.rh-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.rh-since {
+  color: var(--color-757575, #757575);
+}
+
+.rh-open {
+  margin-inline-start: auto;
+}

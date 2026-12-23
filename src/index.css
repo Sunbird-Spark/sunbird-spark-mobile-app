@@ -1596,3 +1596,23 @@ ion-header ion-toolbar[style*="background: white"] {
     white-space: nowrap;
     border-width: 0;
 }
+/* A real <button>/<fieldset> that should look like the block it replaces (no native chrome). */
+.ui-button-reset {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+
+.ui-fieldset-reset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

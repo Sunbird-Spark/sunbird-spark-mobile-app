@@ -39,9 +39,11 @@ import CollectionOverview from '../components/collection/CollectionOverview';
 import CollectionAccordion from '../components/collection/CollectionAccordion';
 import RelatedContent from '../components/collection/RelatedContent';
 import CollectionContentPlayer from '../components/collection/CollectionContentPlayer';
+import CoursePlayerNav from '../components/collection/CoursePlayerNav';
 import CourseCompletionDialog from '../components/collection/CourseCompletionDialog';
 import FAQSection from '../components/home/FAQSection';
 import PageLoader from '../components/common/PageLoader';
+import BatchSelectSheet from '../components/common/BatchSelectSheet';
 import { saveReturnTo } from '../utils/returnTo';
 import './CollectionPage.css';
 import useImpression from '../hooks/useImpression';
@@ -508,6 +510,14 @@ const CollectionPage: React.FC = () => {
         isBatchEnded={enrollment.isBatchEnded}
         currentContentStatus={playingContentId ? enrollment.contentStatusMap[playingContentId] : undefined}
         skipContentStateUpdate={isCreator}
+        footer={
+          <CoursePlayerNav
+            contentIds={enrollment.leafContentIds ?? []}
+            currentId={playingContentId}
+            onGo={setPlayingContentId}
+            t={t}
+          />
+        }
       />
     );
   }
@@ -557,6 +567,24 @@ const CollectionPage: React.FC = () => {
 
   const spineUrl = collectionData?.hierarchyRoot?.downloadUrl;
   const spinePkgVersion = collectionData?.hierarchyRoot?.pkgVersion;
+
+  // "Offline only": show just the lessons downloaded to this phone. Sits beside the list it filters.
+  const offlineOnlyToggle = (
+    <div className="cp-offline-toggle">
+      <span id="cp-offline-only-label">{t('download.showOfflineOnly')}</span>
+      <IonToggle
+        className="custom-toggle"
+        aria-labelledby="cp-offline-only-label"
+        checked={viewDownloadedOnly}
+        onIonChange={(e) => setViewDownloadedOnly(e.detail.checked)}
+      />
+    </div>
+  );
+
+  const offlineOnlyEmpty = <div className="cp-curriculum-empty">No Downloaded contents found</div>;
+
+  // Start/Continue: open the learner's next lesson straight from the progress card.
+  const continueContentId = enrollment.nextContentId ?? enrollment.leafContentIds?.[0] ?? null;
 
   return (
     <IonPage className="collection-page">
@@ -713,28 +741,15 @@ const CollectionPage: React.FC = () => {
               t={t}
             />
 
-            {/* View Downloaded Only toggle — inline below overview for non-trackable */}
-            {viewState === 'default' && (
-              <div className="cp-toggle-section">
-                <span className="cp-toggle-label">{t('download.viewDownloadedOnly')}</span>
-                <IonToggle
-                  className="custom-toggle"
-                  checked={viewDownloadedOnly}
-                  onIonChange={(e) => setViewDownloadedOnly(e.detail.checked)}
-                />
-              </div>
-            )}
-
-            {viewDownloadedOnly && filteredChildren.length === 0 ? (
-              <div style={{ background: '#fff', margin: '0.5rem 1rem', borderRadius: '0.75rem', padding: '2rem 1rem', textAlign: 'center', color: 'var(--ion-color-dark-tint, #4a4a4a)' }}>
-                No Downloaded contents found
-              </div>
-            ) : (
+            {/* Always rendered, so the Offline-only filter stays reachable when it hides every lesson */}
+            {(
               <CollectionAccordion
                 children={viewState === 'default' ? filteredChildren : collectionData.children}
+                emptyMessage={viewDownloadedOnly ? offlineOnlyEmpty : undefined}
                 collectionId={collectionId}
                 isCourse={isCourse}
                 viewState={viewState}
+                headerAction={viewState === 'default' ? offlineOnlyToggle : undefined}
                 t={t}
                 onContentPlay={openPlayer}
                 localContentSet={viewState === 'default' ? localContentSet : undefined}
@@ -747,7 +762,7 @@ const CollectionPage: React.FC = () => {
 
             <RelatedContent items={relatedItems} t={t} />
             <FAQSection />
-            <div style={{ height: '80px' }} />
+            <div style={{ height: '96px' }} />
           </>
         )}
 
@@ -761,7 +776,8 @@ const CollectionPage: React.FC = () => {
               t={t}
               hideBestSuited
             >
-              {/* Progress + 3-dot menu inside overview card */}
+              {/* Progress + 3-dot menu inside overview card, then Start/Continue */}
+              <div className="cp-enrolled-progress">
               <div className="cp-enrolled-progress-row">
                 <div className="cp-progress-section">
                   <CircularProgress value={enrollment.progressProps.percentage} size={48} />
@@ -823,35 +839,31 @@ const CollectionPage: React.FC = () => {
                   </div>
                 )}
               </div>
+              {enrollment.progressProps.percentage < 100 && continueContentId && (
+                <button
+                  type="button"
+                  className="cp-continue-btn"
+                  data-testid="cp-continue-btn"
+                  onClick={() => openPlayer(continueContentId)}
+                >
+                  {enrollment.progressProps.percentage > 0 ? t('continueLearning') : t('startLearning')}
+                </button>
+              )}
+              </div>
             </CollectionOverview>
 
-            {/* View Downloaded Only toggle — inline below progress */}
-            {canDownload && (
-              <div className="cp-toggle-section">
-                <span className="cp-toggle-label">{t('download.viewDownloadedOnly')}</span>
-                <IonToggle
-                  className="custom-toggle"
-                  checked={viewDownloadedOnly}
-                  onIonChange={(e) => setViewDownloadedOnly(e.detail.checked)}
-                />
-              </div>
-            )}
-
             {/* Enrolled Curriculum — reuses CollectionAccordion with enrollment data for status icons */}
-            {viewDownloadedOnly && filteredChildren.length === 0 ? (
-              <div style={{ background: '#fff', margin: '0.5rem 1rem', borderRadius: '0.75rem', padding: '2rem 1rem', textAlign: 'center', color: 'var(--ion-color-dark-tint, #4a4a4a)' }}>
-                No Downloaded contents found
-              </div>
-            ) : (
+            {(
               <CollectionAccordion
                 children={filteredChildren}
+                emptyMessage={viewDownloadedOnly ? offlineOnlyEmpty : undefined}
                 collectionId={collectionId}
                 isCourse={isCourse}
                 viewState={viewState}
                 t={t}
                 onContentPlay={openPlayer}
                 enrollmentData={enrollmentData}
-                hideTitle
+                headerAction={canDownload ? offlineOnlyToggle : undefined}
                 localContentSet={localContentSet}
                 isOffline={isOffline}
                 downloadStates={downloadStates}
@@ -862,27 +874,21 @@ const CollectionPage: React.FC = () => {
 
             {/* Info Cards */}
             <div className="info-cards-container">
-              {/* Certificate Card — A3: always shown for enrolled users, A6: not for creator, hidden offline */}
-              {!isCreator && !isOffline && (
+              {/* Certificate Card — enrolled users only, and only when the batch issues a certificate; A6: not for creator, hidden offline */}
+              {!isCreator && !isOffline && enrollment.certInfoReady && enrollment.hasCertificate && (
                 <div className="info-card">
                   <div className="info-card-header">
                     <CertificateIcon />
                     <h3 className="info-card-title">{t('certificate')}</h3>
                   </div>
-                  {enrollment.hasCertificate ? (
-                    <>
-                      <p className="info-card-desc">{t('certificateDetails.earnCertificate')}</p>
-                      {enrollment.certPreviewUrl && (
-                        <button
-                          className="btn-primary"
-                          onClick={() => setIsCertPreviewOpen(true)}
-                        >
-                          {t('certificateDetails.previewCertificate')}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="info-card-desc">{t('certificateDetails.noCertificate')}</p>
+                  <p className="info-card-desc">{t('certificateDetails.earnCertificate')}</p>
+                  {enrollment.certPreviewUrl && (
+                    <button
+                      className="btn-primary"
+                      onClick={() => setIsCertPreviewOpen(true)}
+                    >
+                      {t('certificateDetails.previewCertificate')}
+                    </button>
                   )}
                 </div>
               )}
@@ -1090,21 +1096,24 @@ const CollectionPage: React.FC = () => {
 
       {/* Anonymous: "Let's Get Started" → login */}
       {viewState === 'anonymous' && !isLoading && collectionData && (
-        <div
-          role="button"
-          tabIndex={0}
-          className="cp-bottom-cta"
-          onClick={goToSignIn}
-          onKeyDown={(e) => { if (e.key === 'Enter') goToSignIn(); if (e.key === ' ') { e.preventDefault(); goToSignIn(); } }}
-        >
-          <span className="cp-bottom-cta-text">{t('collection.letsGetStarted')}</span>
-          <RightArrowIcon />
+        <div className="cp-bottom-cta-wrap">
+          <div
+            role="button"
+            tabIndex={0}
+            className="cp-bottom-cta"
+            onClick={goToSignIn}
+            onKeyDown={(e) => { if (e.key === 'Enter') goToSignIn(); if (e.key === ' ') { e.preventDefault(); goToSignIn(); } }}
+          >
+            <span className="cp-bottom-cta-text">{t('collection.letsGetStarted')}</span>
+            <RightArrowIcon />
+          </div>
         </div>
       )}
 
       {/* Unenrolled: "Join the Course" → open batch modal (blocked for creators) */}
       {viewState === 'unenrolled' && isTrackable && !isLoading && collectionData && (
         <>
+          <div className="cp-bottom-cta-wrap">
           <div
             role="button"
             tabIndex={0}
@@ -1129,86 +1138,20 @@ const CollectionPage: React.FC = () => {
           >
             <span className="cp-bottom-cta-text">{t('collection.joinTheCourse')}</span>
           </div>
+          </div>
 
-          <IonModal
+          <BatchSelectSheet
             isOpen={isBatchModalOpen}
-            onDidDismiss={() => setIsBatchModalOpen(false)}
-            initialBreakpoint={0.35}
-            breakpoints={[0, 0.35]}
-            className="cp-batch-modal"
-          >
-            <div className="cp-batch-modal-inner">
-              <div className="cp-batch-modal-header">
-                <h2>{t('collection.availableBatches')}</h2>
-                <button className="cp-batch-modal-close" onClick={() => setIsBatchModalOpen(false)}>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <path d="M14 1.41L12.59 0L7 5.59L1.41 0L0 1.41L5.59 7L0 12.59L1.41 14L7 8.41L12.59 14L14 12.59L8.41 7L14 1.41Z" fill="var(--ion-color-primary)" />
-                  </svg>
-                </button>
-              </div>
-              <div className="cp-batch-modal-content">
-                {enrollment.batchListLoading ? (
-                  <div style={{ textAlign: 'center', padding: '1rem' }}><IonSpinner name="crescent" /></div>
-                ) : enrollment.batchListError ? (
-                  <p style={{ color: 'var(--ion-color-danger)', textAlign: 'center' }}>
-                    {enrollment.batchListError}
-                  </p>
-                ) : enrollment.enrollableBatches.length === 0 ? (
-                  <p style={{ textAlign: 'center', color: 'var(--ion-color-medium)' }}>
-                    {t('collection.noBatchesAvailable')}
-                  </p>
-                ) : (
-                  <>
-                    <p className="cp-batch-modal-subtitle">{t('collection.selectBatchToStart')}</p>
-                    <div className="cp-batch-select-container">
-                      <select
-                        className="cp-batch-select"
-                        value={selectedBatchId}
-                        onChange={(e) => setSelectedBatchId(e.target.value)}
-                      >
-                        <option value="" disabled>{t('collection.selectBatch')}</option>
-                        {enrollment.enrollableBatches.map((batch) => (
-                          <option key={batch.identifier} value={batch.identifier}>
-                            {batch.name ?? batch.identifier}
-                          </option>
-                        ))}
-                      </select>
-                      <svg className="cp-batch-select-icon" width="14" height="8" viewBox="0 0 14 8" fill="none">
-                        <path d="M1 1L7 7L13 1" stroke="var(--ion-color-primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                  </>
-                )}
-
-                {enrollment.joinError && (
-                  <p style={{ color: 'var(--ion-color-danger)', fontSize: '13px', textAlign: 'center', marginTop: '8px' }}>
-                    {enrollment.joinError}
-                  </p>
-                )}
-              </div>
-              <div className="cp-batch-modal-cta-wrap">
-                <div
-                  role="button"
-                  tabIndex={(!selectedBatchId || enrollment.joinLoading) ? -1 : 0}
-                  aria-disabled={!selectedBatchId || enrollment.joinLoading}
-                  className="cp-batch-modal-cta"
-                  onClick={() => { if (!selectedBatchId || enrollment.joinLoading) return; handleJoinCourse(); }}
-                  onKeyDown={(e) => {
-                    if (!selectedBatchId || enrollment.joinLoading) return;
-                    if (e.key === 'Enter') handleJoinCourse();
-                    if (e.key === ' ') { e.preventDefault(); handleJoinCourse(); }
-                  }}
-                  style={{ opacity: (!selectedBatchId || enrollment.joinLoading) ? 0.5 : 1 }}
-                >
-                  {enrollment.joinLoading ? (
-                    <IonSpinner name="crescent" style={{ width: 18, height: 18, color: 'white' }} />
-                  ) : (
-                    <span className="cp-bottom-cta-text">{t('collection.joinTheBatch')}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </IonModal>
+            onClose={() => { setIsBatchModalOpen(false); setSelectedBatchId(''); }}
+            batches={enrollment.enrollableBatches}
+            loading={enrollment.batchListLoading}
+            error={enrollment.batchListError}
+            selectedBatchId={selectedBatchId}
+            onSelect={setSelectedBatchId}
+            onConfirm={handleJoinCourse}
+            confirming={enrollment.joinLoading}
+            confirmError={enrollment.joinError}
+          />
         </>
       )}
 

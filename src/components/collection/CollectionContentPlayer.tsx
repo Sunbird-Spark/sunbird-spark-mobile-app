@@ -6,11 +6,14 @@ import { ContentPlayer } from '../players/ContentPlayer';
 import { useContentRead } from '../../hooks/useContent';
 import { useQumlContent } from '../../hooks/useQumlContent';
 import { useContentStateUpdate } from '../../hooks/useContentStateUpdate';
+import { useContentView } from '../../hooks/useContentView';
 import { useIsContentLocal } from '../../hooks/useIsContentLocal';
 import { buildCollectionCdata, buildObjectRollup } from '../../services/course/collectionTelemetryContext';
 import { resolveContentForPlayer } from '../../services/content/contentPlaybackResolver';
 import { contentDbService } from '../../services/db/ContentDbService';
 import { mergeTranscriptsFromServerData } from '../../services/ContentService';
+import { useTranslation } from 'react-i18next';
+import { dynamicAssessForLearner, isDynamicAssessUnavailable } from '../../services/players/dynamicAssessSubset';
 import { importService } from '../../services/download_manager';
 import type { HierarchyContentNode } from '../../types/collectionTypes';
 import PageLoader from '../common/PageLoader';
@@ -34,7 +37,42 @@ interface CollectionContentPlayerProps {
   currentContentStatus?: number;
   /** A6: When true (creator/mentor viewing own course), skip all progress/state API calls. */
   skipContentStateUpdate?: boolean;
+  /**
+   * Set when this content is being played as part of a Learning Path. Routes
+   * progress through the Viewer Service (`useContentView`) instead of the
+   * legacy `content/state/update` (`useContentStateUpdate`).
+   *
+   * Per the Viewer Service wire contract, writes target the Learning Path
+   * ROOT's own record — `collectionId: pathId` + the PLAIN batch `contextId`
+   * — not the inner course's composite `<lpContextId>:<courseId>` context.
+   * `contentStatus` is leaf-keyed and `getCourseContentStatus` merges it in
+   * regardless of which course the leaf belongs to, so writing to the root
+   * record alone is sufficient for level/course progress to update.
+   */
+  lpContext?: { pathId: string; contextId: string };
+  /**
+   * Rendered inside another page (the Learning Path player) rather than as the route's page.
+   * Then the shell is a plain element, not an <IonPage>: Ionic keeps whichever IonPage registered
+   * last as the route's page, so an inner IonPage took over from the Learning Path screen and
+   * Ionic never hid that screen on Next - the next item opened off-screen below the old one.
+   */
+  embedded?: boolean;
+  /** Rendered under the player (and under the error screen), e.g. the course's Previous / Next bar. */
+  footer?: React.ReactNode;
 }
+
+/** Payload of Ionic's `ionBackButton` event: handlers register with a priority; the highest runs. */
+interface IonBackButtonDetail {
+  register: (priority: number, handler: (processNextHandler: () => void) => void) => void;
+}
+
+/** The player's outer shell: the route's IonPage, or a plain fill-the-parent box when embedded. */
+const PlayerShell: React.FC<{ embedded: boolean; children: React.ReactNode }> = ({ embedded, children }) =>
+  embedded ? (
+    <div className="cp-fullscreen cp-embedded">{children}</div>
+  ) : (
+    <IonPage className="cp-fullscreen">{children}</IonPage>
+  );
 
 const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
   contentId,
@@ -44,9 +82,13 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
   hierarchyRoot,
   isEnrolled = false,
   isBatchEnded = false,
+  embedded = false,
+  footer,
   currentContentStatus,
   skipContentStateUpdate = false,
+  lpContext,
 }) => {
+  const { t } = useTranslation();
   const { userId } = useAuth();
   const { data, isLoading, error, refetch, fetchStatus } = useContentRead(contentId);
   const contentData = data?.data?.content;
@@ -192,9 +234,18 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
   const playerMetadata = (isLocal && resolvedMetadata != null && resolvedMetadata.id === rawPlayerMetadata?.identifier)
     ? resolvedMetadata.data
     : rawPlayerMetadata;
+  // Dynamic Assess ECML: trim the pool to this learner's draw after resolving, since offline bodies are only loaded there (QuML draws in useQumlContent).
+  const playableMetadata = useMemo(
+    () => (isQumlContent ? playerMetadata : dynamicAssessForLearner(playerMetadata, userId)),
+    [isQumlContent, playerMetadata, userId],
+  );
+  // Dynamic content with nothing to draw shows an error instead of a player that could fall back to the full pool.
+  const dynamicAssessNotReady = isDynamicAssessUnavailable(playableMetadata);
 
-  // Lock to landscape on mount
+  // Videos (incl. YouTube) play in landscape. Everything else (PDF, epub, quizzes, HTML) follows the
+  // phone's own rotation: reading a PDF or answering a quiz sideways on a phone is worse, not better.
   useEffect(() => {
+    if (!isVideoContent) return undefined;
     ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => { });
 
     return () => {
@@ -205,12 +256,25 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
         ScreenOrientation.unlock().catch(() => { });
       });
     };
-  }, []);
+  }, [isVideoContent]);
 
   const handleClose = useCallback(() => {
     ScreenOrientation.unlock().catch(() => { });
     onClose();
   }, [onClose]);
+
+  // On the course page the player opens inside the page rather than as its own route, so the
+  // phone's Back would skip it and leave the course. Catch Back while it is open and close the
+  // player instead. (Embedded in a learning path, the player is its own route: Back already works.)
+  useEffect(() => {
+    if (embedded) return undefined;
+    const onHardwareBack = (ev: Event) => {
+      // Above the router's navigation (0), below overlays such as modals (100).
+      (ev as CustomEvent<IonBackButtonDetail>).detail.register(10, () => handleClose());
+    };
+    document.addEventListener('ionBackButton', onHardwareBack);
+    return () => document.removeEventListener('ionBackButton', onHardwareBack);
+  }, [embedded, handleClose]);
 
   const handleRetry = useCallback(() => {
     refetch();
@@ -238,7 +302,10 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
   // attempt generates a distinct ID that survives as a separate sync group.
   const attemptIdRef = useRef<string>(uuidv4());
 
-  // Content state update hook — bridges telemetry events to API
+  // Content state update hook — bridges telemetry events to the legacy
+  // content/state/update API. Called unconditionally (rules of hooks) even in
+  // Learning Path mode, but disabled via skipContentStateUpdate so it never
+  // writes — useContentView (below) owns progress writes in that case.
   const handleTelemetryStateUpdate = useContentStateUpdate({
     collectionId,
     contentId,
@@ -247,9 +314,57 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
     isBatchEnded,
     mimeType,
     currentContentStatus,
-    skipContentStateUpdate,
+    skipContentStateUpdate: skipContentStateUpdate || !!lpContext,
     contentType: playerMetadata?.contentType
   });
+
+  // Viewer Service equivalent — bridges telemetry events to /view/v1/* +
+  // /assessment/v1/submit for Learning Path content. Called unconditionally
+  // (rules of hooks) even outside Learning Path mode, but disabled via
+  // skipContentStateUpdate so it never writes when lpContext is unset.
+  const handleContentViewUpdate = useContentView({
+    collectionId: lpContext?.pathId,
+    contentId,
+    contextId: lpContext?.contextId,
+    isEnrolledInCurrentBatch: isEnrolled,
+    isBatchEnded,
+    mimeType,
+    currentContentStatus,
+    skipContentStateUpdate: skipContentStateUpdate || !lpContext,
+    contentType: playerMetadata?.contentType,
+  });
+
+  const handleTelemetryEvent = useCallback((event: any) => {
+    void telemetryService.save(event);
+    // Learning Path progress is Viewer-Service-backed and online-only (v1) — routed
+    // through useContentView instead of the legacy content/state/update path.
+    if (lpContext) {
+      handleContentViewUpdate(event);
+    } else {
+      handleTelemetryStateUpdate(event);
+    }
+
+    const eid = (event?.eid ?? event?.edata?.type ?? '').toUpperCase();
+
+    // Each START marks a new play session — always generate a fresh attempt_id.
+    // This ensures close-and-reopen and crash-and-restart both produce a new
+    // attempt, preventing duplicate question answers within the same attempt_id.
+    if (eid === 'START') {
+      attemptIdRef.current = uuidv4();
+    }
+
+    // Persist ASSESS events to the course_assessment staging table so they survive
+    // app crashes and can be synced later (offline-safe path). Learning Path is
+    // online-only for v1 and writes via the Viewer Service, not this legacy
+    // staging table — skip it in lpContext mode.
+    if (!lpContext && eid === 'ASSESS' && collectionId && batchId && userId) {
+      void syncService.captureAssessmentEvent(event, {
+        userId,
+        courseId: collectionId,
+        batchId,
+      }, attemptIdRef.current);
+    }
+  }, [handleTelemetryStateUpdate, handleContentViewUpdate, lpContext, collectionId, batchId, userId]);
 
   const handlePlayerEvent = useCallback((event: any) => {
     // Player services wrap events as: { type: customEvent.detail.eid, data: customEvent.detail, ... }
@@ -263,32 +378,17 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
     ) ?? '').toUpperCase();
     if (eid === 'EXIT') {
       handleClose();
+      return;
     }
-  }, [handleClose]);
-
-  const handleTelemetryEvent = useCallback((event: any) => {
-    void telemetryService.save(event);
-    handleTelemetryStateUpdate(event);
-
-    const eid = (event?.eid ?? event?.edata?.type ?? '').toUpperCase();
-
-    // Each START marks a new play session — always generate a fresh attempt_id.
-    // This ensures close-and-reopen and crash-and-restart both produce a new
-    // attempt, preventing duplicate question answers within the same attempt_id.
-    if (eid === 'START') {
-      attemptIdRef.current = uuidv4();
-    }
-
-    // Persist ASSESS events to the course_assessment staging table so they survive
-    // app crashes and can be synced later (offline-safe path).
-    if (eid === 'ASSESS' && collectionId && batchId && userId) {
-      void syncService.captureAssessmentEvent(event, {
-        userId,
-        courseId: collectionId,
-        batchId,
-      }, attemptIdRef.current);
-    }
-  }, [handleTelemetryStateUpdate, collectionId, batchId, userId]);
+    // Some players (e.g. PdfPlayer - see ContentPlayer's own comment on this
+    // exact split) only ever emit their real START/END via onPlayerEvent, never
+    // onTelemetryEvent. Without forwarding here, those contents' progress never
+    // reaches useContentView/useContentStateUpdate - the rating dialog still
+    // fires (ContentPlayer wires its timer to both channels) which makes the
+    // gap easy to miss, but view/state writes and the optimistic cache patch
+    // never happen, so level/course progress silently never updates.
+    handleTelemetryEvent(event);
+  }, [handleClose, handleTelemetryEvent]);
 
   // Build contentMeta for rating dialog telemetry
   const contentMeta = useMemo(() => {
@@ -313,17 +413,17 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
 
   if (playerIsLoading || isLocalCheckPending || isLocalFallbackPending || isResolving || isCaptionsPending) {
     return (
-      <IonPage className="cp-fullscreen">
+      <PlayerShell embedded={embedded}>
         <IonContent scrollY={false}>
           <PageLoader message="Loading content..." />
         </IonContent>
-      </IonPage>
+      </PlayerShell>
     );
   }
 
-  if (playerError || !playerMetadata || !mimeType) {
+  if (playerError || !playerMetadata || !mimeType || dynamicAssessNotReady) {
     return (
-      <IonPage className="cp-fullscreen">
+      <PlayerShell embedded={embedded}>
         <div
           role="button"
           tabIndex={0}
@@ -340,21 +440,22 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
         </div>
         <IonContent scrollY={false}>
           <PageLoader
-            error={playerError ? `Failed to load content: ${playerError.message}` : 'No content data available.'}
+            error={playerError ? `Failed to load content: ${playerError.message}` : (dynamicAssessNotReady ? t('dynamicAssessNotReady') : 'No content data available.')}
             onRetry={handleRetry}
           />
         </IonContent>
-      </IonPage>
+        {footer}
+      </PlayerShell>
     );
   };
 
   return (
-    <IonPage className="cp-fullscreen">
+    <PlayerShell embedded={embedded}>
       <IonContent scrollY={false}>
         <div className="cp-player-fullscreen-container">
           <ContentPlayer
             mimeType={mimeType}
-            metadata={playerMetadata}
+            metadata={playableMetadata}
             cdata={cdata}
             objectRollup={objectRollup}
             onPlayerEvent={handlePlayerEvent}
@@ -363,7 +464,8 @@ const CollectionContentPlayer: React.FC<CollectionContentPlayerProps> = ({
           />
         </div>
       </IonContent>
-    </IonPage>
+      {footer}
+    </PlayerShell>
   );
 };
 

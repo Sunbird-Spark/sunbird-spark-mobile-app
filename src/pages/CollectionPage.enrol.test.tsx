@@ -53,7 +53,12 @@ let accordionProps: any = null;
 vi.mock('../components/collection/CollectionAccordion', () => ({
   default: (props: any) => {
     accordionProps = props;
-    return <div data-testid="collection-accordion" data-view-state={props.viewState} />;
+    return (
+      <div data-testid="collection-accordion" data-view-state={props.viewState}>
+        {props.headerAction}
+        {(props.children ?? []).length === 0 && props.emptyMessage}
+      </div>
+    );
   },
 }));
 vi.mock('../components/collection/CollectionContentPlayer', () => ({
@@ -252,14 +257,21 @@ describe('CollectionPage — joining a course', () => {
     expect(screen.getByRole('option', { name: 'batch-2' })).toBeInTheDocument();
   });
 
-  it('does not enrol until a batch has been picked', () => {
-    setup({ enrollment: { enrollableBatches: [{ identifier: 'batch-1', name: 'B1' }] } });
+  // With several batches nothing is pre-selected, so the CTA is a disabled <button> until one is picked.
+  it('does not enrol until a batch has been picked (negative)', () => {
+    setup({
+      enrollment: {
+        enrollableBatches: [
+          { identifier: 'batch-1', name: 'B1' },
+          { identifier: 'batch-2', name: 'B2' },
+        ],
+      },
+    });
     render(<CollectionPage />);
     fireEvent.click(screen.getByText('collection.joinTheCourse'));
-    const cta = screen.getByText('collection.joinTheBatch').parentElement!;
-    expect(cta).toHaveAttribute('aria-disabled', 'true');
+    const cta = screen.getByRole('button', { name: 'collection.joinTheBatch' });
+    expect(cta).toBeDisabled();
     fireEvent.click(cta);
-    fireEvent.keyDown(cta, { key: 'Enter' });
     expect(enrol.mutateAsync).not.toHaveBeenCalled();
   });
 
@@ -282,13 +294,20 @@ describe('CollectionPage — joining a course', () => {
     await waitFor(() => expect(screen.queryByText('collection.availableBatches')).not.toBeInTheDocument());
   });
 
-  it('enrols from the keyboard on the batch CTA', async () => {
+  // A lone batch is pre-selected, so the learner can join without touching the picker. The CTA is a
+  // real <button>, so Enter/Space work natively; jsdom does not synthesise that, so click stands in.
+  it('pre-selects the only batch and enrols straight from the CTA', async () => {
     setup({ enrollment: { enrollableBatches: [{ identifier: 'batch-9', name: 'B9' }] } });
     render(<CollectionPage />);
     fireEvent.click(screen.getByText('collection.joinTheCourse'));
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'batch-9' } });
-    fireEvent.keyDown(screen.getByText('collection.joinTheBatch').parentElement!, { key: ' ' });
-    await waitFor(() => expect(enrol.mutateAsync).toHaveBeenCalled());
+    const cta = screen.getByRole('button', { name: 'collection.joinTheBatch' });
+    await waitFor(() => expect(cta).toBeEnabled());
+    fireEvent.click(cta);
+    await waitFor(() =>
+      expect(enrol.mutateAsync).toHaveBeenCalledWith({
+        courseId: 'do_coll_1', userId: 'user-1', batchId: 'batch-9',
+      }),
+    );
   });
 
   it('keeps the modal open and surfaces the join error when enrolment fails', async () => {

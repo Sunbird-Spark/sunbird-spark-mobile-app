@@ -1,0 +1,186 @@
+/* ── Add a target role: full-height sheet, framework then role ──────────────
+   A fixed height (not `auto` like the role history sheet) so the list area
+   stays put as the search narrows it; the list itself scrolls.
+   ------------------------------------------------------------------------- */
+.trs-sheet {
+  --border-radius: 1.875rem 1.875rem 0 0;
+  --height: 90vh;
+  align-items: flex-end;
+}
+
+.trs-sheet::part(handle) {
+  display: none;
+}
+
+.trs-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background-color: var(--color-white);
+}
+
+.trs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 1.75rem;
+}
+
+.trs-back,
+.trs-close {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+}
+
+.trs-back {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+}
+
+.trs-close {
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-757575, #757575);
+}
+
+.trs-title {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-222222, #222);
+}
+
+.trs-search {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--color-e6e6e6, #e6e6e6);
+  border-radius: 0.75rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  background: var(--color-white);
+}
+
+.trs-search:focus {
+  outline: none;
+  border-color: var(--ion-color-primary);
+}
+
+.trs-body {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0.5rem;
+  overflow-y: auto;
+}
+
+.trs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trs-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.25rem;
+  border: none;
+  border-bottom: 1px solid var(--color-e6e6e6, #e6e6e6);
+  background: none;
+  font-family: inherit;
+  text-align: start;
+}
+
+.trs-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.trs-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-222222, #222);
+}
+
+.trs-row-title--muted {
+  color: var(--color-757575, #757575);
+}
+
+.trs-row-sub {
+  font-size: 0.75rem;
+  color: var(--color-757575, #757575);
+}
+
+.trs-chevron,
+.trs-plus {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--ion-color-primary);
+}
+
+.trs-badge {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  background: var(--color-e6e6e6, #e6e6e6);
+  color: var(--color-757575, #757575);
+}
+
+.trs-note {
+  margin: 0.75rem 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-757575, #757575);
+}
+
+.trs-note--error {
+  color: var(--ion-color-danger);
+}
+
+.trs-spinner {
+  display: flex;
+  justify-content: center;
+  padding: 1.5rem 0;
+}
+
+/* Full-width for an easy thumb target, pill-shaped to match the portal's "Add a target role". */
+.trs-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--ion-color-primary);
+  border-radius: 999px;
+  background: rgba(var(--ion-color-primary-rgb), 0.06);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+}
+
+.trs-open:active {
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+}
+
+.trs-open-plus {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.trs-open:disabled {
+  opacity: 0.5;
+}
